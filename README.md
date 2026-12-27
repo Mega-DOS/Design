@@ -44,6 +44,9 @@ The acceptance cases describe work to verify. Track design decisions in [MD-Desi
 
 ## Design research
 
+- [Workstation memory budget](research/workstation-memory.md) compares the 128 MiB machine before and after verified frame release, including a checked link with the editor open and a full RAM volume.
+- [Reclaiming UEFI boot services memory](research/uefi-reclamation.md) follows former firmware pages from the Q35 overwrite experiment to a running program's stack.
+- [Checked link capacity](research/checked-link.md) measures how routine count and indirect calls affect a 16 MiB graph workspace and checks a linked AMD64 fixture.
 - [Fedora and FreeBSD updates](research/release-updates.md) compares how each project tests a release and delivers changes to installed systems.
 - [File records and snapshots](research/filesystem-formats.md) compares APFS, Btrfs and NTFS. The [plain file experiment](research/plain-file-costs.md) measures how attribute packing and inline contents affect a proposed layout.
 - [AArch64 checksum options](research/filesystem-formats.md#aarch64-checksum-options) compares scalar CRCs on 4 KiB blocks and measures code size for the Cortex-A53.

@@ -44,6 +44,8 @@ Pin the emulator build, CPU, versioned machine, firmware and device options for 
 
 ## M3 · Physical accounting
 
+**Engineering target.** Aim to complete both [P1 workloads](#p1--two-workloads-to-demonstrate) with swap disabled. The [provisional budget](../../research/workstation-memory.md) withholds 49 MiB for firmware, low RAM and holes until the allocator verifies release. It models 7 MiB still withheld after takeover on the measured Q35 cold boots. Use the actual physical map and outstanding claims for every run. P1 retains its acceptance rule and separate swap-off comparison.
+
 Use the complete guest physical RAM map. Count reserved and firmware-owned RAM, additional memory banks, the boot image, resident services, live tables, stacks, caches, I/O buffers, editor and build tools. Count a shared physical page once and every extra translation structure at its real size. The host must supply no uncounted guest workspace or build steps. Explicit intermediate files on persistent storage are allowed.
 
 Report installed RAM, reservations, peak physical use, resident minima and committed maxima separately. Enforce [01 J5](01-jobs-and-memory.md#j5--admission-and-ordinary-allocation). Reclaim loader memory only after its last use. Measure handoff, the first independent disk read, pager startup if used, the largest compilation and the final link. Include the pager’s code, tables, buffers and working frames in RAM. Report swap capacity reserved, peak swap use and bytes paged in and out separately from intermediate files and persistent outputs.
@@ -125,10 +127,13 @@ Use hardware protections where the port and tools support them. On x86-64, [eval
 | 02-W · Developer monitor | Request monitor entry from DOS with only console and diagnostic grants. Repeat with a live monitor-entry grant, after revocation and on an unarmed boot. Test physical BREAK separately. | Only the armed, authorized request can stop work. Control goes to the developer console. A denied request leaves the system running. Revoking the software grant leaves physical BREAK available while armed. |
 | 02-X · Stage 0 | Produce the same bytes twice, once successfully and once with an error. Attempt `save` on both. Use `dump` for the failed result and interrupt one export. | Only complete output can pass as a build artifact. Diagnostic extraction preserves the exact produced prefix and its incomplete designation. Neither interruption nor a successful diagnostic ACK modifies the source. |
 | 02-Y · Stage 0 | Overwrite the released loader-only pages with a test pattern, then repeat `map` and the known-block read. | Neither operation references loader state. Retained platform facts and the physical ledger still agree. |
+| 02-Z · Stage 0 | After takeover, [test former boot services frames](../../research/uefi-reclamation.md) separately. Hold back a live page, release the rest once and exercise the allocator under pressure. | The held page stays unavailable. No frame is credited twice. A fresh process gets cleared pages. Inspection and native reads still work under isolation. |
 
 ## Stage 0 · Self-hosting tools
 
 Start with a temporary boot program, HAL, microkernel and interactive serial monitor. The first tests exercise the machine without relying on a filesystem. A monitor can extract compiler output from memory for comparison. The [first-run guide](../first-run-review.md#what-counts-as-a-first-run) separates these experiments from the exit test.
+
+**Temporary loader lifetime.** Load the bootstrap image, finish firmware I/O, pass the final map and required boot facts to the kernel after exiting boot services, and transfer control once. Keep all later work independent of the loader. After the HAL retires inherited device access and CPU translations, the kernel can reclaim unused boot services frames. Track loader-only scratch separately and keep the live image, copied handoff, runtime pages and platform reservations intact. The full installed boot and Recovery policy can wait for Stage 1.
 
 Keep all live state resident in RAM. Use hardware address translation, page permissions, private address spaces, kernel and user privilege separation and the M4–M5 device protections from the start. Account for page tables, pinned buffers and tool workspace. Stage 0 has no demand paging or swap. Persistent files and explicit compiler scratch files are ordinary storage.
 

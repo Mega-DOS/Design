@@ -65,13 +65,14 @@ The [live map](https://github.com/Mega-DOS/MD-Design/issues/1) owns ordering, bl
 
 | Scope | Open design work |
 | --- | --- |
+| Across both stages | [Memory budget](https://github.com/Mega-DOS/MD-Design/issues/21). Check the [two budgets](../research/workstation-memory.md#simultaneous-commitments) against actual frame release, boot overlap and service costs as each component arrives. |
 | First boot | [Minimum component inventory](https://github.com/Mega-DOS/MD-Design/issues/20) |
 | Stage 0 program interfaces | [Handle exhaustion](https://github.com/Mega-DOS/MD-Design/issues/14), [launch and output ownership](https://github.com/Mega-DOS/MD-Design/issues/15), [live pipe launch and teardown](https://github.com/Mega-DOS/MD-Design/issues/33) (can follow sequential tools) |
 | Stage 0 storage | [Startup recipes and first read](https://github.com/Mega-DOS/MD-Design/issues/13), [write authority](https://github.com/Mega-DOS/MD-Design/issues/18), [RAM workspace](https://github.com/Mega-DOS/MD-Design/issues/40), [writable disk filesystem](https://github.com/Mega-DOS/MD-Design/issues/34) |
 | Stage 0 tools | [Binary profile](https://github.com/Mega-DOS/MD-Design/issues/23), [architecture and effect checks](specs/14-architecture-and-effects.md), [stack proof](https://github.com/Mega-DOS/MD-Design/issues/24), [compiler comparison](https://github.com/Mega-DOS/MD-Design/issues/25), [replacement proof](https://github.com/Mega-DOS/MD-Design/issues/36) |
 | Transition | [Build the first developer workstation](https://github.com/Mega-DOS/MD-Design/issues/41) with the [language upgrade sequence](specs/09-native-tools.md#adding-a-language-feature) |
 | Stage 1 workstation | [Authority before login](https://github.com/Mega-DOS/MD-Design/issues/37), [module boundaries](https://github.com/Mega-DOS/MD-Design/issues/38), [native disk](https://github.com/Mega-DOS/MD-Design/issues/12), [responsiveness](https://github.com/Mega-DOS/MD-Design/issues/16), [command exchange](https://github.com/Mega-DOS/MD-Design/issues/17) |
-| Stage 1 proof | [Paging under pressure](https://github.com/Mega-DOS/MD-Design/issues/19), [rebuild inventory](https://github.com/Mega-DOS/MD-Design/issues/39), [memory ledger](https://github.com/Mega-DOS/MD-Design/issues/21), [two offline rebuilds](https://github.com/Mega-DOS/MD-Design/issues/26) |
+| Stage 1 proof | [Paging under pressure](https://github.com/Mega-DOS/MD-Design/issues/19), [rebuild inventory](https://github.com/Mega-DOS/MD-Design/issues/39), [two offline rebuilds](https://github.com/Mega-DOS/MD-Design/issues/26) |
 
 Keep [Stages 2–5](future-goals.md) provisional. A framebuffer console does not pull a window system into Stage 0. [Owner control](adr/0005-owner-control-of-installed-software.md), system servicing and recovery remain distribution commitments. The temporary test image needs no installer.
 
