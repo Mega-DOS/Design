@@ -53,6 +53,7 @@ The acceptance cases describe work to verify. Track design decisions in [MD-Desi
 - [Scheduling priorities](research/scheduling-priorities.md) compares Linux, Windows, macOS and QNX for interactive work, audio and window composition.
 - [C coding guides](research/restricted-c-guides.md) examines candidate restrictions for the core and ways to measure memory use in userland.
 - [TinyCC or a new native C compiler?](research/native-compiler.md) compares porting effort, host self-compilation, language probes and call cycles.
+- [Clang, C++ and AMD64 COFF](research/clang-coff.md) links a C23 caller and two C++ objects and shows where the runtime becomes necessary.
 - The [ARM64 COFF and PE study](research/arm64-coff.md) traces a statically linked command from assembler output through archive lookup and image relocation.
 - [Objective-C runtime](research/objc-runtime.md) compares fixed dispatch tables, manual ownership and ARC on AArch64, including two experiments with iterative destruction.
 - [Inspection without Foundation](scripts/probe-base/README.md) checks one shared header with a C23 client and an Objective-C service.
@@ -84,6 +85,8 @@ The acceptance cases describe work to verify. Track design decisions in [MD-Desi
 [0010 · Keep bytes, presentation and publication separate](docs/adr/0010-streams-and-presentation.md) explains independent stream outcomes and the switchable text layer.
 
 [0011 · Keep waiting in the kernel and machine state in the port](docs/adr/0011-kernel-boundary.md) brings forward an Arm boot test while preserving Q35 as the reference machine.
+
+[0012 · Prefer progressive extension](docs/adr/0012-progressive-extension.md) asks what still works when a richer compiler, debugger or web engine is removed.
 
 ## License and attribution
 

@@ -16,6 +16,8 @@ This specification defines observable behavior. **Must** identifies a requiremen
 | Process | A private virtual address space, even among siblings in one job | A grant for each shared region and access mode |
 | Thread | A schedulable execution path | Threads in a process already share memory. The program and runtime must coordinate its use. |
 
+**System jobs.** The [Executive job](08-disk-and-recovery.md#d6--services-in-the-executive-job), optional [Monitor job](07-microkernel-and-hal.md#the-monitor-job) and any [POSIX job](../future-goals.md#posix-compatibility) use these same rules. They are peers for admission, accounting and cancellation. Their startup order, grants and recovery obligations can differ. A job name confers no privilege. The microkernel's own emergency entry remains available independently on an armed developer machine.
+
 ### J1 · Launch
 
 Every invocation must start with an explicit set of grants. This applies equally to commands, services and software agents. Knowing a volume name, starting a child or having run the same program earlier confers no access. The system must require another explicit grant to add authority later.
@@ -41,6 +43,8 @@ The **sponsoring job** is responsible for work the Executive undertakes on its b
 For example, a client asks to inspect one archive member. If the Executive wants to retain an index for future clients, it must first secure independent discretionary capacity and the authority to retain the contents. Otherwise discard the optional index when the request finishes. The original client cannot be left paying indefinitely for a service cache.
 
 A [RAM volume](11-datasets.md#the-permanent-ram-volume) must secure its own resident capacity for retained contents. Transfer the charge when publishing a draft. Its ceiling grants no advance claim on physical frames. Respect existing commitments and return backing as the last references end.
+
+Apply the same sponsorship rule to shared compatibility services. For example, a browser and a shell using POSIX retain separate job guarantees. Charge the browser for work it requests, including work passed on to the Executive. Keep fixed POSIX service costs in the POSIX job. Ending one job retires its own grant chains under J4. A surviving job can still lose access to a service it depended on.
 
 ### J3 · Shared memory
 

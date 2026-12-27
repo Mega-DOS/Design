@@ -8,6 +8,25 @@ You save `COPY.C`, start a build with the optional restricted profile and keep e
 
 **Must** identifies a requirement. **Proposed** identifies a design to test. Tool roles describe work that has to happen. The number of commands, their names and their process boundaries remain open.
 
+## One suite, two builds
+
+**Keep the base build permanently useful.** Under [ADR 0012](../adr/0012-progressive-extension.md), the base build is an independently compilable subset of the full suite. Keep that compilation path available in a full installation. A developer should be able to build the same C23 project with modest workspace or with more expensive optimization, using the same sources, headers and [target ABI](04-execution-abi.md#comparing-x86-64-calling-conventions).
+
+Develop a small C23 implementation informed by Clang and LLVM. Compare it with a TinyCC adaptation [before selecting the bootstrap compiler](#n4--choosing-the-bootstrap-compiler). Share the driver, front ends, target descriptions, diagnostics, runtime interfaces, checks and tests across the suite wherever practical. For example, a larger optimizer can add passes after the same initial analysis. Keep the small assembly path usable on its own. Allow a different algorithm where sharing would cost too much. The internal representation and exact module boundaries remain open.
+
+**Base independence.** From [Stage 0 replacement](#stage-0--replacing-the-tools) through the first workstation boot and both [N5 generations](#n5--proving-independence), require no C++ compiler or runtime, LLVM tools or libraries, or POSIX compatibility environment. This includes one-use generators. Check the origin of headers, tables, selected archive members and scripts. Trace every executable and service used. Implement the needed C library facilities on native interfaces. A C entry point to an LLVM library would still depend on its implementation.
+
+Host development, the cross-built starting image and the initial seed tools remain available as [ADR 0008](../adr/0008-bootstrap-handoff.md) permits. The seed tools must run on the target without those optional facilities. Withhold the seeds for the clean repeat. Reused source is eligible if the base tools can rebuild it and it meets the output’s checks. Do not import generated intermediates to bypass a missing tool.
+
+**Extended build, after Stage 1.** Maintain a downstream Clang/LLVM fork for production optimization, C++ and [source ports](../future-goals.md#porting-software). Keep our compiler, assembler and linker interoperable with Clang and LLD over the agreed object subset. A richer tool can support more features. Any tool producing a restricted build must preserve the [N3 evidence](#n3--what-must-pass-before-publication) and enforce the same checks. Treat LLVM IR as an internal choice. Preserve proof records across [LLVM metadata changes](https://llvm.org/docs/DeveloperPolicy.html#ir-backwards-compatibility).
+
+Distinguish four results. Record the inputs, host, target and memory budget for each. Only the base build carries the 128 MiB workstation requirement.
+
+1. Cross-compile a port elsewhere and run it on Mega-DOS.
+2. Run the extended tools on Mega-DOS and build the port locally.
+3. Use a separately supplied C++ seed and its prerequisites to build the full suite on Mega-DOS. Withhold the seed, its libraries and stale generated inputs. Have the replacements reproduce the suite from source. Track any [temporary POSIX dependencies](../future-goals.md#posix-compatibility) until the entire build runs natively.
+4. Eventually try reaching that same result from just the base tools and original sources. This needs a way to translate the first C++ inputs. [LLVM's staged builds](https://llvm.org/docs/AdvancedBuilds.html) already assume a [host C++ toolchain](https://llvm.org/docs/GettingStarted.html#host-c-toolchain-both-compiler-and-standard-library). The route from C23 alone is an open research question.
+
 ## Stage 0 · Replacing the tools
 
 Develop the C compiler, assembler and linker one component at a time. For an early test the compiler can emit assembly directly to a bounded memory buffer. A serial monitor can export the exact bytes for inspection before a filesystem is available. Feed the same bytes to the assembler on the target when it is ready. Test object and executable output the same way. Buffering changes where the bytes go. The assembly and object formats in N2 still apply.
@@ -62,6 +81,24 @@ READ.ASM → assembler → READ.OBJ → librarian → IO.LIB ───┘
 The compiler can exit after saving `COPY.ASM`. The assembler can then reuse the released memory within the same job. Give it the exact saved revision. Measure the peak memory at the handoff and the cost of writing, reading and parsing the text. Direct COFF output can be evaluated later against this baseline.
 
 A build must work with [plain streams](08-disk-and-recovery.md#d2--what-the-bootstrap-must-understand), without a type registry, named streams or package services. The detailed COFF records, AMD64 relocation set, archive lookup rules and ABI identification remain open.
+
+### Adding a language feature
+
+**[Wayfinder #35](https://github.com/Mega-DOS/MD-Design/issues/35).** Install support before depending on it. Keep the last working tools and the sources they can translate together until the replacements pass. Record which compiler, headers, helpers and generated files each step actually used.
+
+| Step | Example with a fixed underlying enum type |
+| --- | --- |
+| Establish the gap | The installed compiler cannot parse `enum opcode : uint8_t`. Save the failing probe separately. Its own parser still builds. |
+| Build support | Write the parser, type checks and emitter changes in the C subset already accepted. Build a candidate with the installed tools. Keep new syntax out of shared headers used in that build. |
+| Test the candidate | Compile and run a program that stores and reads the value 255. Require a diagnostic for an enumerator of 256. Exercise the [other target checks](06-base-languages.md#c7--enforcement-and-compiler-selection) again. |
+| Adopt the feature | Only now use the new declaration in the parser. Build that version with the candidate, then have the replacement rebuild it in a clean work area and repeat the probes. |
+| Recover | In a separate run fail the diagnostic test or interrupt replacement. Use the retained tools and matching sources to correct the change locally. Do not require the old compiler to parse the new declaration. |
+
+**Example transition to an Objective-C service.** Start with a C client and [generated C bindings](#generating-service-interfaces).
+
+1. Build the interface compiler, translator or integrated front end, runtime and ARC support from sources the working tools can handle. Apply the same upgrade rule to prerequisites of the runtime itself.
+2. Generate the protocol and proxy from IDL. Translate the original service and link all required support. Regenerate final bindings with each generation’s own tools.
+3. Run the C client against the service. Fail construction after one strong reference is acquired. Verify cleanup releases it exactly once without publishing a draft. For a critical service withhold an implicit release target and require the link to fail.
 
 ### Generating service interfaces
 
@@ -247,3 +284,6 @@ Apply the restricted profile to the call-graph and stack-proof fixtures unless a
 | 09-W · Stage 0 | Rebuild the three tools, withhold all seed tools and old intermediate files, and run the replacements on their own sources. Separately omit the replacement assembler. | The complete set repeats the build on target within RAM. The incomplete set reports a missing tool without falling back to the seed or relying on host processing. |
 | 09-X · Stage 1 | Use the installed interface compiler to generate temporary inputs for its successor. Build the successor, then withhold the temporary files and original compiler before final generation. | Rebuild final bindings from the IDL using the replacement. A stale binding or dependence on the retired Stage 0 environment fails the test. |
 | 09-Y · Stage 0 to 1 | Start with the replacement tools. Withhold one image helper, then build it locally. Boot a faulty kernel once, reset and fix it with the line editor. | Missing support stops the build. The working system boots again without host repair. The corrected developer workstation boots from the guest disk before either P1 rebuild. |
+| 09-Z · N2, N5 | Follow the [feature transition](#adding-a-language-feature). Introduce the declaration in a shared header one build early. Then follow the correct order and interrupt one upgrade. | Premature use fails with the installed tools. The retained set can rebuild its own sources. Successful replacements compile the new parser, run the valid case and diagnose the invalid one. |
+| 09-AA · Stage 0 through N5 | Withhold the extended suite and POSIX environment throughout. In separate faulty builds require a C++ table generator only for the first disk image and a POSIX helper only for the second rebuild. | The base path completes independently. Each faulty build identifies the exact missing prerequisite. Neither a cached table nor a host step can pass. |
+| 09-AB · Extended suite | With the extension installed, build the same ordinary C project by both paths. Repeat a restricted build with an optimized-away cycle. Remove the extension and repeat the base build. | Ordinary results and ABI agree. Both restricted paths reject the cycle. The base path keeps working alone. Record peak memory and elapsed time separately. |

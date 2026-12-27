@@ -6,6 +6,8 @@
 
 ## The fog
 
+[Progressive extension](adr/0012-progressive-extension.md) gives us a way to test later additions. Remove each one and repeat the work that should still be possible. The directions below leave implementation and delivery dates open.
+
 Keep the [first RAM workspace](specs/11-datasets.md#the-first-ram-workspace) and persistent tool builds on the Stage 0 path. Keep the minimum developer disk and installed recovery guarantees where the workstation needs them.
 
 [Dataset administration and transfer](specs/11-datasets.md#the-fog) can evolve independently. Defer snapshot exchange between RAM and disk, conflict handling, retention tuning, specialized image write policies, clone management and any forensic recovery utility. No release number is assigned to them. The [permanent RAM service](specs/11-datasets.md#the-permanent-ram-volume) can gain restart support after the first multi-file builds work.
@@ -20,7 +22,7 @@ Prove a basic GUI library and minimal window manager by opening multiple command
 
 ## Stage 4 · Full window system
 
-Complete GUI and window management. Test input, window lifetime, redraw and recovery across independent applications. Plan which desktop services to layer on top. The window system must run on its own.
+Complete GUI and window management. Test input, window lifetime, redraw and recovery across independent applications. Plan which desktop services to layer on top. The window system must run on its own, including with the [web framework](#web-content-and-the-browser) absent.
 
 ## Stage 5 · Basic desktop
 
@@ -51,6 +53,38 @@ Consumer release qualification is separate. A text-only release still needs the 
 Later, try the same executable in a window. Which services have to change when the application moves from a full screen to a window? Measure the memory and latency added by each path.
 
 Keep [interactive preference and deadline work](specs/07-microkernel-and-hal.md#two-reasons-to-run-promptly) distinct. Dragging a window involves both kinds of work. Dispatch the pointer movement promptly. The compositor can then use the latest position for the next frame. It need not draw every intermediate position. The rest of the application's work retains its usual priority.
+
+## Porting software
+
+**Aim for source compatibility.** Build upstream sources for the Mega-DOS ABI with a platform configuration and local adaptations. A shared file format confers no promise to run Windows or Unix binaries. Keep language objects, exceptions and allocation ownership inside the [runtime boundary](specs/04-execution-abi.md#a1--calls-between-c-and-assembly). A native client can use C entry points and the same Executive interfaces as DOS.
+
+Develop the [extended compiler suite](specs/09-native-tools.md#one-suite-two-builds) in a maintained Clang/LLVM fork. Prefer a Mega-DOS target and driver with existing CPU backends. Reuse LLD and investigate [libc++, libc++abi, libunwind and compiler-rt](https://clang.llvm.org/docs/Toolchain.html#runtime-libraries) against the selected ABI. Keep a native Objective-C runtime with explicit Clang interoperability tests. The [COFF probe](../research/clang-coff.md) shows why compiler output alone cannot establish runtime compatibility.
+
+**Maintain the ports.** Track upstream releases, isolate local changes, test updates and offer generally useful fixes upstream where practical. Retain original credits and license notices. Record each component, exact upstream revision, local modifications and applicable licenses in the software bill of materials (SBOM). Track the libraries and helpers actually shipped with each build.
+
+Try a useful command before attempting a browser. For example, port the [7-Zip console](https://github.com/ip7z/7zip/blob/main/CPP/7zip/UI/Console/Main.cpp). List, test and extract a small local archive. Deny the destination grant, then try a damaged archive. Verify the command reports the failure and preserves any previous output it promised to replace atomically. This is a candidate exercise.
+
+### POSIX compatibility
+
+Consider an optional POSIX environment from Stage 2 onward. Keep local conventions such as descriptor numbers and path translation in a library. `POSIX.dll` is a working name. Shared state such as process groups may justify services in a separate POSIX job. Choose the split as real ports demand it. Avoid a service round trip for a [local stream alias](specs/12-streams-and-pipes.md#standard-roles).
+
+Document supported semantics and identify gaps explicitly. A library cannot manufacture a child's grants or publish a borrowed draft on exit. A port that needs immediately visible writes must choose an appropriate [live write mode](specs/08-disk-and-recovery.md#d12--atomic-saves-by-default) or adapt the operation. Keep these choices out of native DOS defaults.
+
+**Try three clients.** Run a ported browser, a ported shell and a native editor in separate jobs. Exhaust the browser's guarantee during a shared request. Check [sponsorship](specs/01-jobs-and-memory.md#sponsoring-executive-work) and keep the shell and editor responsive. Stop the POSIX job. Calls to its lost endpoints must fail. Independent grants and client jobs survive. Retry a descriptor-only command without starting any POSIX service.
+
+A first port of the extended toolchain may rely on POSIX. Aim to rebuild it and its helpers without that environment. Move strategically important facilities onto native interfaces. For example, implement launch and wait through the [LLVM Support Library](https://llvm.org/docs/SupportLibrary.html) using an Executive launch and completion result. The base build must already work with POSIX entirely absent.
+
+### Web content and the browser
+
+Pursue a reusable WebKit framework with native interfaces, including Objective-C. Make a native browser its first major client. Maintain a Mega-DOS port in a downstream fork. [WebKit ports](https://docs.webkit.org/Ports/Introduction.html) carry their own release and security advisory responsibilities. Track fixes closely and preserve [owner control](adr/0005-owner-control-of-installed-software.md) over installed versions.
+
+**Possible first tests.** Cross-build [JavaScriptCore alone](https://github.com/WebKit/WebKit/blob/main/Source/cmake/OptionsJSCOnly.cmake) with the JIT disabled. Investigate how the collector can [inspect other threads](https://github.com/WebKit/WebKit/blob/main/Source/JavaScriptCore/heap/MachineStackMarker.cpp) under our [cooperative signal rules](specs/13-kernel-and-ports.md#notifications-and-signals). Then render a bundled help page offline. Map [WebKit's separate content, UI and network processes](https://docs.webkit.org/Deep%20Dive/Architecture/WebKit2.html) to explicit grants. Measure memory and latency for each step before setting a browser budget.
+
+Remove the framework and work offline. Open two native windows, edit and save a document, read essential help and return to the prompt. Richer help, embedded views, web applications and deeper GUI integration remain in the fog. Leave the preferred way to develop high-level applications open.
+
+### Developer tools and other environments
+
+Explore symbolic debugging, profiling and system tracing in the optional [Monitor job](specs/07-microkernel-and-hal.md#the-monitor-job). A future virtual machine or container manager could also use ordinary job facilities. Decide authority and any privileged mechanisms separately under the [kernel admission test](specs/13-kernel-and-ports.md#where-behavior-belongs).
 
 ## Applications and language support
 

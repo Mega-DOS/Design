@@ -36,7 +36,7 @@ A unit of work with a shared **memory guarantee** and a lifetime that bounds del
 
 **Sponsoring job**
 
-The **job** responsible for the resources used on its behalf by the **Executive**. Sponsorship confers no **grant** or scheduling privilege.
+The **job** responsible for the resources a service uses on its behalf. Sponsorship confers no **grant** or scheduling privilege.
 
 **Executive**
 
@@ -45,6 +45,14 @@ The collection of system services that run in user space as part of the **core**
 **Executive job**
 
 The system **job** in which the **Executive** services share one **memory guarantee**. Each service runs in a separate **process**.
+
+**Monitor job**
+
+An optional developer **job** for debugging and tracing that extends the [machine monitor](docs/specs/07-microkernel-and-hal.md#the-monitor-job). Its lifetime is independent of the **Executive job**.
+
+**POSIX job**
+
+An optional **job** for shared [POSIX compatibility services](docs/future-goals.md#posix-compatibility). Applications using those services retain their own **jobs**.
 
 **Process**
 
@@ -448,7 +456,11 @@ The development system that grows from **Stage 0** into **Stage 1**. Bootstrappi
 
 **Self-hosting**
 
-The ability to reproduce a specified set of software from source on Mega-DOS using tools that are themselves part of that set. The set is the native toolchain at **Stage 0** and the **base system** at **Stage 1**.
+The ability to reproduce a specified set of software from source on Mega-DOS using tools that are themselves part of that set. The set is the native toolchain at **Stage 0** and the **base system** at **Stage 1**. The extended compiler suite has a [separate self-hosting goal](docs/specs/09-native-tools.md#one-suite-two-builds).
+
+**Progressive extension**
+
+The [design principle](docs/adr/0012-progressive-extension.md) of adding capabilities while keeping the underlying system independently useful for its original tasks.
 
 **Stage 0**
 

@@ -23,6 +23,16 @@ Use the [UEFI x64 calling convention](https://uefi.org/specs/UEFI/2.11/02_Overvi
 
 A pointer passed within one process borrows the stated byte range until return. A callee that queues work must copy the data or acquire an explicit longer-lived grant before returning. A pointer from one process has no meaning in another.
 
+### Comparing x86-64 calling conventions
+
+**First candidate, still open.** Pair LP64 with the [Microsoft x64 calling convention](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention). For integer or pointer arguments in positions one through four use RCX, RDX, R8 and R9 respectively. Charge the caller's 32-byte parameter area to its frame. Compare with [System V AMD64](https://gitlab.com/x86-psABIs/x86-64-ABI) on the same sources, with the same data model, no red zone and the same COFF and PE32+ requirements. Keep firmware calls on the UEFI convention in either trial.
+
+**Bootstrap comparison.** Exercise integer and pointer calls in both directions across C and assembly. Include register exhaustion, structure arguments and returns, variadic calls and preservation of machine state. Measure stack bounds along whole paths, emitted code size, runtime helpers and changes required to the tools. Use small host fixtures for cases beyond the current native compiler. Record gaps before selecting the convention.
+
+The [host experiment](../../research/clang-coff.md) linked a freestanding C23 caller to two C++ objects. Clang's Windows MSVC target and its Cygwin target both emit AMD64 COFF but disagree about `long`. [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) tracks the comparison, ABI identification and minimum binary profile.
+
+**Later interoperability.** As facilities become available, exchange objects between the [base and extended builds](09-native-tools.md#one-suite-two-builds) in both directions. Test Objective-C dispatch. Exercise C++ exception handling within the C++ runtime and translate failure at a C entry point. The runtime ABIs remain separate choices. These tests add no Stage 0 prerequisites.
+
 ## A2 · Object files, static libraries and program units
 
 Mega-DOS uses the [PE/COFF formats](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) for the following stages of a build.
@@ -82,7 +92,7 @@ Finish policy selection and all boot storage operations before retiring platform
 
 ### Bootstrap handoff
 
-The [single linked Q35 image](https://github.com/Mega-DOS/MD-Core/blob/e46a9f7040a20d675a0869a3505f91d42da279e1/boot/README.md) can use private `QMD0` v2 internally. End that exception when the first startup process is loaded **or** the first independently built kernel is tried, whichever comes first. A later `run` or a built-in driver probe alone does not start the service chain.
+The [single linked Q35 image](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/boot/docs/README.md#private-boundary-for-the-first-prompt) can use a private `QMD0` record internally. [MD-Core at 4396282](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/boot/stage0.h#L15) uses version 3. End that exception when the first startup process is loaded **or** the first independently built kernel is tried, whichever comes first. A later `run` or a built-in driver probe alone does not start the service chain.
 
 **One entry.** The disk loader and [monitor go](07-microkernel-and-hal.md#placing-and-starting-a-replacement) use the same image checks, placement rules, fresh `MDBH` directory, A3 machine state and kernel entry. Identify every loaded module and its live extents. Use the same format even if one EFI file contains the whole set. A raw address experiment can ignore the directory.
 
@@ -257,5 +267,6 @@ The proposed `svc #0` used `x8` for the selector, `x0–x7` and `x9–x10` for t
 | 04-S · A6 | Place both outputs exactly at the end of a private page. Try bytes alone, grants alone, neither, a one-byte spill, two separate pages and two aliases of the same bytes. Include an alias between input and output. | The valid layouts use at most one pin. Zero output capacity needs none. Invalid ranges return (6, 0, 0) before dispatch with no writes or new handles. |
 | 04-T · A3–A4 | Enter the same kernel from disk and from the monitor with different reserved pages. Compare the entry trace, module identities and two maps. | One decoder and entry work in both cases. Each map covers its own live ranges. Only disk entry uses firmware services before transfer. |
 | 04-U · A4 | Boot path 5 deliberately. Omit the initial process on paths 1–4 and 6, and omit a driver recipe on path 6. | Only the deliberate kernel-only image reaches the monitor. Invalid inputs cannot downgrade into a working bootstrap. |
+| 04-V · A1–A2 | For each candidate pass a value greater than `UINT32_MAX` as `long` through an independently built caller and callee. Substitute a 32-bit `long` object, then a different calling convention with the same machine tag. | Matched pairs preserve the high bits. The tools reject both mismatches before publishing an image. Record unsupported object features separately. |
 
 06 defines the C types and permitted declarations. 07 specifies service receive and reply operations, blocked threads, startup recipes and teardown. 08 defines persistent formats separately. 10 assigns service operations and defines how larger launches are prepared within bounded storage.

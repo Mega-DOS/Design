@@ -24,12 +24,19 @@ The bootstrap core starts the first isolated services and stays resident as the 
 | --- | --- |
 | Privileged code | Restricted C23 and assembly. Always require the C6 stack proof and explicit budgets. Include privileged startup, the HAL, the microkernel and any future nanokernel or hypervisor. |
 | Executive services | Full C23 and Objective-C23 with ARC. Require the C6 proof and budgets only for services explicitly selected as critical. Service isolation, input checks and memory accounting apply to every service. |
+| Peripheral drivers | C23 or Objective-C23 with ARC in a separate user process. Prefer C23 for the first console and storage drivers. Apply C6 and explicit budgets to each driver selected as critical. |
 | Selected critical user programs | The build may require the same proof and budgets for a specific program. |
 | Ordinary user programs | The compiler, translator, assembler, librarian, linker, checkers, build driver and image tools run here by default. Recursion, callbacks and heap allocation are available. No static proof is required. |
 
 A **restricted build** in 04, 06 and 09 is an output requiring a C6 proof. An Executive service can be a restricted build in either language. Apply its checks to all linked code, including imported libraries, runtime helpers and selected archive members. Declare critical targets in the build inputs. Failure to prove a bound must never silently change that designation. Designate a user-space component critical when its failure could compromise isolation, corrupt persistent data or prevent safe containment or recovery from another failure. Apply this test to each component, including drivers. Record the roster and its entry points for each stage.
 
 At Stage 1 the native tools must rebuild the entire base system. Both native and richer production tools must enforce the required checks for each target. For ordinary userland, impose a coding restriction for memory use only after a reproducible failure of the [02 P1 workloads](02-reference-machine.md#p1--two-workloads-to-demonstrate) identifies the cause. Prefer a local fix. The 128 MiB physical limit, job accounting, protection and safe failure requirements still apply.
+
+### Drivers on the boot path
+
+The HAL must be able to [stop an essential device](../adr/0007-hardware-enforced-grants.md#who-stops-the-controller) after its driver fails. That HAL path stays in restricted C23 and necessary assembly. The ring 3 driver that submits ordinary requests can use either base language. Apply the criticality test to the operations it controls. For example, a driver that can overwrite unrelated persistent blocks needs a proof even though it runs in user space.
+
+Before the [independent read](07-microkernel-and-hal.md#k2--from-handoff-to-the-first-independent-read), include all required runtime code, metadata, initialization and cleanup in the resident inventory. No step can require a filesystem load, name lookup, demand paging or swap. An Objective-C23 driver selected for C6 must account for dispatch, implicit releases and destruction on every path. Keep the early paths in C23 while these costs or bounds remain unknown.
 
 ## C2 · C23 by default
 
@@ -243,6 +250,16 @@ Both offline generations must enforce every check applicable to the output. A us
 
 Report C23 and Objective-C23 coverage separately from the two Stage 1 offline rebuilds. A successful rebuild establishes self-hosting for those inputs. Record any missing standard behavior as implementation work. If a missing facility prevents a required build or check, that build fails. Neither a compiler limitation nor the order of implementation creates a new restriction.
 
+### Stage 1 language evidence
+
+Follow the [upgrade sequence](09-native-tools.md#adding-a-language-feature) for each addition. In both generations compare the expected diagnostic or run result with the observed one. Keep cases for features absent from the current sources. Record target choices, limits and remaining gaps for each language. The cases below sample the coverage required to support a claim about a feature. Passing this sample alone cannot establish full language coverage.
+
+| Report | Evidence |
+| --- | --- |
+| C23 | Valid and invalid declarations, preprocessing, conversions and checked arithmetic, executable layout and call tests, and ordinary versus restricted builds. Include 06-I–P. |
+| Objective-C23 | Repeat shared header and C23 tests in Objective-C mode. Test classes, protocols, late dispatch, ARC ownership on return and replacement, failed construction and destruction. Include 06-T, 06-U, the native half of 06-V and 06-W. Run the 06-V host comparison separately. |
+| Libraries and environment | Inventory the headers, runtime helpers, generated bindings and services each case required. Record hosted library and framework coverage separately. None of these tests requires Foundation, C++ or POSIX compatibility. |
+
 **Reproducing the arithmetic test.** For each type combination in 06-L, start with four operand pairs. Use the maximum of each type, the left minimum with the right maximum, one with negative one (positive one for an unsigned right operand), and the left minimum with zero. This gives 12,000 cases. Compute the exact mathematical result independently, test it against the destination range and compare the low destination bits even on overflow.
 
 ## Acceptance cases
@@ -272,8 +289,10 @@ Use a restricted build for C6 proof tests unless the case specifies another targ
 | 06-S · C1, C4–C7 | Use a recursive parser with callbacks and heap storage in a compiler. Link the same helper into the HAL, then an unselected Executive service. | The HAL rejects recursion even in imported code. The tool and service may use the helper subject to available memory and normal failure checks. |
 | 06-T · C1–C2, C5–C7 | Build an Objective-C23 receiver with two permitted implementations in a selected critical service. Omit one runtime edge and then add an unbounded dispatch path in separate attempts. Repeat for an unselected service. | The critical link needs complete target coverage and stack bounds. Neither incomplete attempt can publish. No proof is required for the unselected service. |
 | 06-U · C2, C6–C7 | In a selected critical service, let an implicit release call the same destruction path through a strong field. Try again with a loop and a complete acyclic proof. Exercise cleanup after partial construction and with a shared tail. | Reject the cycle even when the test list is short. The proven loop fits its budget, releases each exclusively held instance once and leaves surviving owners’ links intact. |
-| 06-V · C1–C2, C7 | Build the [C client and Objective-C provider](../../scripts/probe-base/README.md) from unchanged sources with Clang and the native tools. Exercise their shared header in both modes. | Both builds agree on fields, results and failures. Record missing features separately for each compiler. The offline builds require no host Clang. |
+| 06-V · C2, C7 | In each offline generation build the [C client and Objective-C provider](../../scripts/probe-base/README.md) using the native tools. Exercise their shared header in both modes. As a separate development check, use Clang on the same sources. | Both generations agree on fields, results and failures without host tools. Record any differences in the separate comparison and identify gaps by compiler. |
 | 06-W · C2, C5–C6 | Send `position` through one protocol call site to the open and slice with optimizations enabled. Try linking an initializer that exchanges the methods into both a critical and an ordinary Executive service. | The valid builds return 5 and 35. Both reject the exchange. The tables are read-only before the first initializer runs. |
 | 06-X · C2 | When userland supports swizzling, warm the lookup cache, save the slice implementation and exchange it with a compatible method returning 99. Repeat the original send in a second process. | The first process sees 99 through a fresh send and 35 through the saved pointer. The second process still sees 35. |
+| 06-Y · C1, C6 | Select a critical early driver. Try C23 and Objective-C23 builds with complete evidence, then omit an ARC cleanup target or require a runtime file on the disk the driver serves. | Either language is eligible. The missing edge fails the proof. The unavailable file fails the startup inventory check. Both failures leave a usable build. |
+| 06-Z · C1, C7 | In each generation build a feature probe unused by DOS. Inject a missing diagnostic and, separately, a leak on partial construction of the first Objective-C service. | The corresponding language test fails even if DOS boots. Report the responsible tool or runtime and preserve the working set. |
 
 **Next evidence.** Build representative loader, parser and service routines. Measure the cost of the largest inputs and identify any C23 facilities the candidates lack. Evaluate a new restriction only if a specific risk or cost warrants it under ADR 0002.

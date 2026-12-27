@@ -20,6 +20,12 @@ Executive services may use full C23 and [Objective-C23](06-base-languages.md#obj
 
 **Shared functions.** The editor, shell and command-line tools use the same Executive services. Use small libraries where several programs need the same complex operation. A library runs with its caller’s grants. For example, a reusable text reader can assemble a line across several reads. The file service controls which revision is open and whether another writer can open it. The editor can keep reading while the shell is stopped.
 
+### Other clients of the microkernel
+
+Build the Executive as one coherent release of [independently linked and protected services](../../research/executive-boundaries.md). A release can replace the whole set together. A contained fault can still restart one service under E5. An interface describes what a caller may request. A library runs in its caller. A service that needs independent authority or fault containment runs in its own process.
+
+Other operating environments can use the [same job mechanisms](01-jobs-and-memory.md#execution-and-authority) and call Executive services through grants. For example, a library can translate a descriptor to an existing stream reference and call the file service directly. A shared compatibility service can have its own job. Keep DOS launch, naming and stream conventions usable with [POSIX compatibility](../future-goals.md#posix-compatibility) absent. Optional environments can start later. They leave the [single initial process](07-microkernel-and-hal.md#k2--from-handoff-to-the-first-independent-read) unchanged.
+
 ### Objective-C base library
 
 Follow the [Clang source compatibility goal](06-base-languages.md#clang-source-compatibility). Keep public C interfaces usable from ISO C23. Use ordinary Objective-C classes, protocols and ARC for local implementations. The Executive must work without Foundation or an `NSObject` hierarchy. Host experiments may use platform frameworks when they identify those dependencies.

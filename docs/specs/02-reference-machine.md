@@ -182,7 +182,7 @@ Every boot must reach the first independent disk read in M4 using RAM alone. Aft
 
 [06 C1](06-base-languages.md#c1--what-the-bootstrap-must-build) defines the languages and checks for each target. The HAL and microkernel use restricted C23 and x86-64 assembly. Stage 1 provides Objective-C23. Rebuild its native translation and runtime support in both builds under [09 N2](09-native-tools.md#when-a-service-needs-objective-c23). A local translator to C23 is permitted.
 
-Any source required to reproduce the base system remains subject to P1. Separate [application experiments](../future-goals.md#applications-and-language-support) may use cross-compilation.
+Any source required to reproduce the base system remains subject to P1. Exercise the [independent base build](09-native-tools.md#one-suite-two-builds) with the extended compiler, C++ runtime and POSIX compatibility environment absent. Separate [application experiments](../future-goals.md#applications-and-language-support) may use cross-compilation. Hosting the extended suite and running a browser have separate resource budgets.
 
 ## From the bootstrap system to Stage 1
 
