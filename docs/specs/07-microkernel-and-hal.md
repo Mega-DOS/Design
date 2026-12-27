@@ -119,7 +119,7 @@ Use a tiny hand-entered program with a visible effect to test address entry. The
 
 Match ASCII commands exactly. Use lowercase verbs and retain the spelling of arguments. Check [the case rules](12-streams-and-pipes.md#names-and-redirection) separately from hex digits, capacity suffixes and fixed framing tokens. ASCII is a subset of [UTF-8](https://www.rfc-editor.org/rfc/rfc3629.html#section-3), the native text encoding. Read addresses and memory values as hexadecimal by default. Read a transfer size as a decimal byte count.
 
-Use the [MD-Core serial protocol](https://github.com/Mega-DOS/MD-Core/blob/main/monitor/serial-protocol.md) for the exact frame, CRC coverage, reply bytes and worked examples. A transfer owns the serial stream until completion or recovery. Count payload bytes, allow every byte value and never feed payload or delayed input to the command interpreter.
+Use the [MD-Core serial protocol](https://github.com/Mega-DOS/MD-Core/blob/main/monitor/docs/serial-protocol.md) for the exact frame, CRC coverage, reply bytes and worked examples. A transfer owns the serial stream until completion or recovery. Count payload bytes, allow every byte value and never feed payload or delayed input to the command interpreter.
 
 **Abort and resynchronize.** BREAK during transfer aborts that attempt. A timeout cannot restore command mode. Stop transmission and clear pending traffic in both directions. If either side cannot establish a clean boundary, reset the connection. Only then accept a fresh host ENQ, return ACK and issue the prompt. A synchronization ACK cannot complete a transfer.
 
