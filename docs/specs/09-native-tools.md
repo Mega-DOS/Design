@@ -82,16 +82,51 @@ The compiler can exit after saving `COPY.ASM`. The assembler can then reuse the 
 
 A build must work with [plain streams](08-disk-and-recovery.md#d2--what-the-bootstrap-must-understand), without a type registry, named streams or package services.
 
+### AMD64 link-time relocations
+
+Support two [AMD64 COFF relocation types](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#x64-processors) initially. `S` is the resolved symbol’s virtual address, `P` is the virtual address of the field to patch and `A` is the signed little-endian addend already in that field. Use mathematical integers for the calculation, implemented with enough precision or equivalent checked operations.
+
+| Type | Site and calculation | Accepted result |
+| --- | --- | --- |
+| `REL32` (`0x0004`) | Four-byte displacement in `.text` for a relative call, jump or reference. Write `S + A − (P + 4)`. | −2³¹ through 2³¹ − 1 |
+| `ADDR64` (`0x0001`) | Eight-byte pointer in initialized `.data` or `.rdata`. Write `S + A`. | 0 through 2⁶⁴ − 1 |
+
+Check the section, entire patch range, symbol index and definition before use. Reject unsupported fix-ups, overflow and truncation before publication. Report the symbol, object, archive member if applicable, section and site, required range and offending value when known. These are link-time checks. The [fixed native images](04-execution-abi.md#loading-a-fixed-image) need no load-time rebasing. Keep the EFI application’s base relocation support separate.
+
+For example, with `P = 0x1001` and `S = 0x1100` a zero-addend `REL32` writes `fb 00 00 00`. The reference is measured from `0x1005`. A one-byte immediate after the displacement can use `A = −1`. An `ADDR64` referring to `0x40002000` with addend 8 writes `08 20 00 40 00 00 00 00`. Test both endpoints and one beyond each for both types.
+
+### Writing and checking a library
+
+Use less than 4 GiB and at most 65,535 object members per ordinary `.LIB`. Diagnose either limit and suggest splitting the library. Give each object a unique, case-sensitive member name. Permit explicit renaming on insertion and exclude incidental host paths. Preserve the object bytes, including the ABI and any restricted-build evidence. A member name identifies the object even when several members define the same symbol.
+
+Emit **both** standard COFF archive indexes. Both have the name `/`. Derive both from the complete list of external definitions. Retain every candidate, including equal names in different members.
+
+| Index | Serialized payload in order |
+| --- | --- |
+| [First linker member](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#first-linker-member) | Big-endian `u32` symbol count, one big-endian `u32` member-header offset per symbol in ascending offset order, then the corresponding NUL-terminated names. |
+| [Second linker member](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#second-linker-member) | Little-endian `u32` member count, ascending `u32` member-header offsets, `u32` symbol count, one 1-based `u16` member index per symbol, then the NUL-terminated names in lexical order. All integers here are little-endian. |
+
+Check every count, offset, member boundary, name, terminator and index before use. Compare the full sets of (symbol, defining member) pairs, including multiplicity, against **each other and the actual member definitions**. Reject concealed, invented or misdirected definitions even if the indexes agree. Use the second index for normal lookup. The [two-provider experiment](../../research/abi-probes.md#two-indexes-and-one-ambiguous-symbol) shows why choosing the first match is unsafe for this contract.
+
+Allow bounded repeated scans and charged scratch storage. For example, walk the member headers, inspect one object’s symbols at a time and compare the counts of each pair in the other representations in both directions. An optional validated index cache must refer to the exact archive revision. If stale, revalidate. Running out of workspace fails the link before publication. Scanning the directory does not select any member.
+
 ### Selecting objects and library members
 
 1. Choose the output machine, ABI, role and permitted features before resolving symbols. A cross-build uses the requested target even when the tools run on another CPU. Check every direct object against [04 A2](04-execution-abi.md#identifying-a-native-binary).
-2. The librarian preserves the original object bytes and enough index information to find **all** candidates for a symbol. Validate the index and member bounds before trusting offsets. Bootstrap writers can produce single-target archives exclusively. A reader that cannot represent competing candidates must diagnose the ambiguity.
-3. For an unresolved reference, filter candidates by target compatibility before choosing a definition. An intact member for another CPU can remain unselected. Reject an unsatisfied reference or equally eligible competing strong definitions. Member order must never decide between targets. A corrupt index or malformed declaration cannot silently redirect the link.
-4. Recheck each selected member’s identity and definition against the index. Only selected members contribute code, relocations, ABI requirements and call evidence. Apply N3 before publishing. Record member, symbol, target and selection in the link map. Report the archive and member on failure and keep the last working output.
+2. Include the explicitly supplied objects. Start demands with the entry point, explicitly required symbols and external references from actual code or data relocations in included objects. An unused declaration or a diagnostic record alone never extracts a member. Reject competing strong definitions among included inputs.
+3. A unique direct definition satisfies a demand first. For every other demanded name examine **all** eligible definitions across all supplied libraries, even if an earlier extraction happened to supply it. Filter by target before choosing. Reject no match or competing equally eligible strong definitions. Never break ties by traversal order.
+4. Recheck the selected member against the index and admit the **whole object** once. Add its relocation demands to the work still to do. Repeat across all libraries until no new demand or member remains. A dependency can return to a library already searched. This procedure terminates because each member can enter only once and each has finite references.
+5. Check all included definitions for collisions, including incidental ones. Only selected members contribute code, relocations, feature requirements and call evidence. Report the target, symbol and contributing objects or members in the link map. Apply N3 before publication. A missing proof target can still fail a restricted link without selecting more code. Keep the last working output on failure.
+
+**Incidental definition.** `COPY.OBJ` needs both `read_block` and `checksum`. `IO.LIB(BLOCK.OBJ)` provides both. `FAST.LIB(SUM.OBJ)` also provides `checksum`. Selecting `BLOCK.OBJ` first cannot hide the ambiguity. Fail with both providers in every ordering. If the only demand is `read_block` and nothing else needs `checksum`, `SUM.OBJ` stays unselected. If a direct object defines `checksum` and `BLOCK.OBJ` must still be included, their two strong definitions collide.
 
 **Test.** Give `IO.LIB` two definitions of `read_block`, one for each CPU. Reverse member order and repeat each target link. Either the reader reports its unsupported archive format or both orders select the same correct member. Add a second equally eligible strong definition for one target. Only that target’s link must fail in a reader supporting mixed archives. The [host trial](../../research/abi-probes.md#two-definitions-in-one-archive) illustrates why an ordinary symbol index alone is insufficient. A later [universal library](../future-goals.md#universal-binaries) chooses a whole single-target archive first.
 
-[Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) still needs exact index and record encodings, a bounded extraction algorithm, the minimal AMD64 relocation set with arithmetic and overflow cases, and interoperable examples. Keep weak definitions, COMDAT and import libraries outside the first subset.
+### Reproducible output
+
+Require byte-identical output for the same inputs, toolchain and configuration, including builds on another host or date. Permuting direct objects or libraries must leave the executable identical. Use canonical placement, stable ordering and zero timestamps by default. Keep host paths and incidental machine identity out of the result. Store provenance separately. Require explicit placement instructions for a layout constraint. Do not use command-line order as a layout instruction.
+
+Keep weak definitions, COMDAT, import libraries and finer-grained dead-code removal outside the first subset. [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) still needs interoperable fixtures, including canonical layout details, the concrete workspace bound, the remaining identity assignments and the EFI output checks.
 
 ### Adding a language feature
 
@@ -132,6 +167,10 @@ clang --target=aarch64-none-elf -mcpu=cortex-a53 -ffreestanding -Oz -x objective
 Apple Clang 21.0.0 emitted a call to `objc_msg_lookup`, an indirect tail branch to the implementation and a registration routine referencing `__objc_exec_class`. This legacy GNU mode cannot compile ARC. The [ownership experiments](../../research/objc-runtime.md#what-arc-adds) use an ARC-capable ABI. The probe stops at assembly. It does not link a runtime, select the Mega-DOS ABI or establish the total memory cost.
 
 ## N3 · What must pass before publication
+
+Check the [requested roles and assurance requirements](06-base-languages.md#checking-an-objects-roles) independently. Apply [14 Architecture and effects](14-architecture-and-effects.md) to the selected components. Keep the checks and their explanations available to both toolchain builds.
+
+**Restricted input provenance.** Establish a verifiable connection from the checked source and build configuration through generated assembly, assembler checks and the exact object selected for linking. Include handwritten assembly and selected library inputs. The role byte alone is insufficient. Reuse unchanged checked artifacts only when the connection still holds. During bootstrap, rebuild from available source with trusted local tools if it cannot be established. If that is impossible, fail the restricted build. No central developer account is required.
 
 Select the checks by the target’s role under [06 C1](06-base-languages.md#c1--what-the-bootstrap-must-build). Every build checks the target ABI, input formats and symbol resolution. A failed build before publication preserves the last working output. A lost publication reply leaves the outcome uncertain. The remaining call-graph and stack-proof requirements in N3 apply to **restricted builds**.
 
@@ -298,3 +337,7 @@ Apply the restricted profile to the call-graph and stack-proof fixtures unless a
 | 09-Z · N2, N5 | Follow the [feature transition](#adding-a-language-feature). Introduce the declaration in a shared header one build early. Then follow the correct order and interrupt one upgrade. | Premature use fails with the installed tools. The retained set can rebuild its own sources. Successful replacements compile the new parser, run the valid case and diagnose the invalid one. |
 | 09-AA · Stage 0 through N5 | Withhold the extended suite and POSIX environment throughout. In separate faulty builds require a C++ table generator only for the first disk image and a POSIX helper only for the second rebuild. | The base path completes independently. Each faulty build identifies the exact missing prerequisite. Neither a cached table nor a host step can pass. |
 | 09-AB · Extended suite | With the extension installed, build the same ordinary C project by both paths. Repeat a restricted build with an optimized-away cycle. Remove the extension and repeat the base build. | Ordinary results and ABI agree. Both restricted paths reject the cycle. The base path keeps working alone. Record peak memory and elapsed time separately. |
+| 09-AC · N2 | Reverse direct object and library arguments, reorder archive members, and rebuild on another host with the same inputs and tools. Repeat with the incidental `checksum` collision. | Successful executable bytes agree. Every ambiguous build identifies both providers and retains the old executable. |
+| 09-AD · N2 | Omit a duplicate definition in one index, then in both. Change the archive revision under a cached index. Try a duplicate member name and an overflowing offset. | Check against the actual members, discard stale evidence and reject each invalid library. Unselected bodies do not enter the proof. |
+| 09-AE · N2 | Patch both relocation types at the exact limits and one beyond each. Put a supported fix-up across a section boundary. | In-range results match independent encodings. All invalid sites and values fail before publication with the relevant object and symbol. |
+| 09-AF · N3 | Request program and kernel roles together. Add a recursive call, disguise a privileged instruction as bytes and substitute a relabeled ordinary object in separate runs. | No silent narrowing. The compiler, assembler and restricted link respectively refuse the invalid inputs. A verified unchanged shared helper can be reused. |

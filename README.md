@@ -38,6 +38,7 @@ See the [current implementation review](docs/first-run-review.md#where-we-stand)
 | [11 · Datasets and RAM volumes](docs/specs/11-datasets.md) | Which file operations do the first tools need and which dataset features can wait? | [The fog](docs/future-goals.md#the-fog) |
 | [12 · Streams and pipes](docs/specs/12-streams-and-pipes.md) | Can the linker use the object if the compiler loses its log? How do aliases and live pipes behave? | [09 Native tools](docs/specs/09-native-tools.md) and [10 Executive and DOS](docs/specs/10-executive-and-dos.md) |
 | [13 · Kernel mechanisms and machine ports](docs/specs/13-kernel-and-ports.md) | Who owns a wakeup, a safe return to a process and the evidence from each UEFI boot? | [02 Reference machine](docs/specs/02-reference-machine.md) and [07 Microkernel and HAL](docs/specs/07-microkernel-and-hal.md) |
+| [14 · Architecture and effects](docs/specs/14-architecture-and-effects.md) | Why does a component depend on another one, and what can a call do? | [09 Native tools](docs/specs/09-native-tools.md) and [13 Kernel mechanisms and machine ports](docs/specs/13-kernel-and-ports.md) |
 
 The acceptance cases describe work to verify. Track design decisions in [MD-Design issues](https://github.com/Mega-DOS/MD-Design/issues) and implementation work in [MD-Core issues](https://github.com/Mega-DOS/MD-Core/issues). Link measured results back to the corresponding decision. Specification numbers identify documents independently of issue numbers.
 
@@ -92,6 +93,10 @@ The acceptance cases describe work to verify. Track design decisions in [MD-Desi
 [0013 · Keep representations of one object coherent](docs/adr/0013-coherent-representations.md) shows how a byte copy and a loader can read the same universal executable through different views.
 
 [0014 · Use one native calling convention per CPU](docs/adr/0014-native-abi.md) confines firmware conventions to the adapter and explains how the kernel takes control.
+
+[0015 · Check and explain software architecture at build time](docs/adr/0015-architecture-aware-development.md) gives projects control over dependencies and lets developers ask why each one exists.
+
+[0016 · Infer and verify the effects of software](docs/adr/0016-effect-system.md) explains how a permitted call can still violate an execution requirement.
 
 ## License and attribution
 

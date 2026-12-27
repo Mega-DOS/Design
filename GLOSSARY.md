@@ -460,6 +460,32 @@ A background check of stored contents and their replicas against the versions th
 
 The capacity protected from ordinary use so publication, recovery and reclamation can finish safely.
 
+### Building and checking software
+
+**Binary role**
+
+An intended use of a **program unit**. An object can be eligible for several roles. A linked image declares one. A role conveys no **grant**.
+
+**Restricted build**
+
+A build requiring a complete proof of the possible calls and execution stack bounds under [06 C6](docs/specs/06-base-languages.md#c6--recursion-and-assembly). A critical **Executive** service can require this proof even when its language is Objective-C23.
+
+**Build component**
+
+A project-defined group of sources with responsibility for a part of the software and a declared set of permitted dependencies.
+
+**Build interface**
+
+A named set of operations or other declarations a **build component** exposes to consumers. A project can move the implementation without changing the interface.
+
+**Architectural assertion**
+
+A requirement the build tools must establish about a dependency or possible behavior of the selected software.
+
+**Effect**
+
+A behavior the tools track from an operation through the paths that can invoke it, such as acquiring fresh storage. An **architectural assertion** can forbid an effect for a particular entry point.
+
 ### Machine and installation
 
 **Reference machine**

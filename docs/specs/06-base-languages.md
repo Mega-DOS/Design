@@ -32,6 +32,14 @@ A **restricted build** in 04, 06 and 09 is an output requiring a C6 proof. An Ex
 
 At Stage 1 the native tools must rebuild the entire base system. Both native and richer production tools must enforce the required checks for each target. For ordinary userland, impose a coding restriction for memory use only after a reproducible failure of the [02 P1 workloads](02-reference-machine.md#p1--two-workloads-to-demonstrate) identifies the cause. Prefer a local fix. The 128 MiB physical limit, job accounting, protection and safe failure requirements still apply.
 
+### Checking an object’s roles
+
+**Q84, Q87–Q88.** Select the intended [binary roles](04-execution-abi.md#identifying-a-native-binary) before compiling or assembling. Default to an ordinary program. Request additional roles explicitly. Require every applicable rule for every requested role. Fail the request if any role fails. Never silently discard a role. Keep the assurance requirements in the build description alongside the roles.
+
+For example, request a program and microkernel build of one arithmetic helper. The compiler must apply the privileged language restrictions and preserve the source call evidence. The assembler checks the resulting instructions. If successful, the object can carry mask `0x09`. Both images can reuse the same checked bytes. Each restricted link must still prove its own complete call graph and budgets. A driver and a critical driver share a role bit but can have different proof requirements. Editing a bit cannot supply missing evidence.
+
+The public role alone cannot distinguish the common microkernel from the machine-dependent HAL or the Monitor. Use the [project’s component declarations](14-architecture-and-effects.md#describing-a-project) to enforce those boundaries inside an image.
+
 ### Drivers on the boot path
 
 The HAL must be able to [stop an essential device](../adr/0007-hardware-enforced-grants.md#who-stops-the-controller) after its driver fails. That HAL path stays in restricted C23 and necessary assembly. The ring 3 driver that submits ordinary requests can use either base language. Apply the criticality test to the operations it controls. For example, a driver that can overwrite unrelated persistent blocks needs a proof even though it runs in user space.
@@ -229,7 +237,13 @@ For every restricted program unit, the linker must establish a finite, conservat
 
 An acyclic call graph bounds call depth. It cannot establish the size of a local array or the stack needed for interrupts. A variable-size local object is permitted when the tools can prove its maximum contribution to the frame on every path. A measured high-water mark or an unchecked size declaration cannot supply that proof. [09 N3](09-native-tools.md#required-stack-bounds) defines the link check.
 
-**Proposed assembly boundary.** Give each callable assembly routine a matching C prototype where applicable, a stack cost and its possible outgoing calls. Follow A1 register and stack rules. Have the assembler check direct branches against the declared destinations. Require explicit accounting for indirect transfers. 09 defines how these facts accompany each object.
+### Assembly contracts
+
+**Q89–Q92.** Declare each routine’s execution contract individually. Include a matching C prototype where applicable, permitted entries and exits, possible transfers, register obligations and verified stack costs. Ordinary procedures, interrupt entries, firmware bridges, context switches, process starts and kernel starts have different obligations. A single adapter file can contain transitions in both directions.
+
+Check instruction privilege, required processor features, permitted instruction families and the execution environment. For example, a board or CPU component can have permission to mask interrupts while a ring 3 printer driver cannot. Check direct branches and tail transfers against their declared targets. Require explicit accounting for indirect transfers. A synthetic processor-fault test can deliberately select a separate testing mode. Keep normal hardware enforcement in effect.
+
+In restricted code the tools must understand and check every executable instruction, including inline assembly. Raw byte directives cannot bypass the checks. Data directives remain available in appropriate data regions. Keep ordinary application assembly flexible. See [09 N3](09-native-tools.md#proposed-assembler-directives-and-coff-records) for the evidence accompanying an object.
 
 The A3 firmware adapter needs to call services supplied at boot. Expose each such service to C through a named assembly entry with a fixed prototype. Limit the adapter to the designated firmware operation. Account for any permitted synchronous re-entry into Mega-DOS in the graph. Reject unknown re-entry and arbitrary caller-supplied branch targets. 07 covers exceptions and thread switches separately.
 
@@ -240,6 +254,7 @@ The A3 firmware adapter needs to call services supplied at boot. Expose each suc
 | Stage | Responsibility |
 | --- | --- |
 | Native translation | Distinguish language diagnostics, implementation gaps and target-specific violations. Preserve source locations through Objective-C translation and include compiler-generated calls in proof records. |
+| Assembly | Validate each routine’s declared entry, instructions, stack and transfers. Report the offending instruction, contract and requested role. |
 | Native link | Check ABI compatibility and symbol resolution for all builds. For restricted outputs, also check all possible calls, reject cycles and prove every stack fits its budget, including interrupt nesting. Identify the offending entry, object or path. |
 | All running code | Validate inputs, check allocation and operation results, preserve ownership and handle exhaustion. Exercise these paths with malformed data and injected failures. |
 | Supplementary production analysis | Cross-check the native stack bounds against observed usage. Examine loop progress, arithmetic, concurrency and references retained after arena reset. Run more expensive tests on larger machines. |

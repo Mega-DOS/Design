@@ -2,7 +2,7 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-Three host experiments for [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) separate the data model, argument registers and choice of archive member. They inform [ADR 0014](../docs/adr/0014-native-abi.md) and the [binary profile](../docs/specs/04-execution-abi.md#a2--object-files-static-libraries-and-program-units). No program ran in a guest.
+Host experiments for [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) separate the data model, argument registers and choice of archive member. They inform [ADR 0014](../docs/adr/0014-native-abi.md) and the [binary profile](../docs/specs/04-execution-abi.md#a2--object-files-static-libraries-and-program-units). No program ran in a guest.
 
 Run [the script](../scripts/probe-abi.sh) from MD-Design on macOS with Xcode. The recorded run used arm64 macOS, Apple Clang 21.0.0 (`clang-2100.5.3.3`), Apple LLVM 21 tools and Zig 0.14.1 with LLD 19.1.7. It uses the sibling MD-Core checkout’s Zig by default. Set `ZIG` to override the path. Inspect the disassembly and archive maps in the output. The script prints the temporary directory containing the fixtures.
 
@@ -30,6 +30,21 @@ Use the Windows targets here to isolate the stock tools’ archive behavior. Giv
 In both orders `llvm-nm --print-armap` put the ARM64 definition in the ordinary archive map and AMD64 in the EC map. The ARM64 link succeeded. Both AMD64 links extracted the ARM64 member and failed with `machine type arm64 conflicts with x64`. Compare the [COFF index](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#second-linker-member), LLVM 19’s [COFF index writer](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/lib/Object/ArchiveWriter.cpp#L801-L820) and [LLD’s archive reader](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/lld/COFF/InputFiles.cpp#L93-L100).
 
 **Control.** Extract the intended member by name, compare it byte for byte with the input and create an ordinary single-target archive. All four links succeeded. Fixing the PE timestamp at zero gave identical output across input orders for each CPU. This tests target selection **before** ordinary archive lookup. It leaves the [universal directory](../docs/future-goals.md#universal-binaries) unimplemented.
+
+## Two indexes and one ambiguous symbol
+
+Run `python3 -B scripts/probe-archive-indexes.py` from MD-Design with the tools above. [The fixture](../scripts/probe-archive-indexes.py) builds two AMD64 COFF objects. Each defines `sum`. One returns 1 and the other 2. A third object calls `sum`. Construct the ordinary archives with Zig’s `ar`, then construct two archives by hand. Inspect the directory with Apple LLVM 21 `llvm-nm --print-armap` and inspect LLD 19.1.7’s linked output with `llvm-objdump -d`.
+
+| Archive | Providers shown for `sum` | Linked return constant |
+| --- | --- | --- |
+| GNU writer | `one.obj`, `two.obj` | Index inspection only |
+| COFF writer | `one.obj` | Index inspection only |
+| Both indexes, symbol indices 1 then 2 | `one.obj`, `two.obj` | 1 |
+| Both indexes, symbol indices 2 then 1 | `two.obj`, `one.obj` | 2 |
+
+The two hand-built archives keep the same physical member order, first index, second member-offset table and symbol names. Only the two little-endian 16-bit indices for equal names change. Each archive still lists both definitions in both directories. Stock LLD linked both successfully and selected different code. This experiment uses ordinary host COFF objects and the stock subsystem for inspection. It exercises neither Microsoft LINK nor a native Mega-DOS linker.
+
+[LLVM’s COFF writer](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/lib/Object/ArchiveWriter.cpp#L692-L710) skips a repeated name. Checking two indexes against one another alone can therefore miss a definition. [LLVM’s reader](https://github.com/llvm/llvm-project/blob/llvmorg-19.1.7/llvm/lib/Object/Archive.cpp#L785-L845) recognizes the COFF form by the second `/` member. The [Mega-DOS contract](../docs/specs/09-native-tools.md#writing-and-checking-a-library) keeps both indexes. Its librarian retains every definition and its linker must reject the ambiguous demand in both orders.
 
 ## A jump followed by a native call
 

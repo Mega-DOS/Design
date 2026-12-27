@@ -67,6 +67,8 @@ This contract extends [K4 waits](07-microkernel-and-hal.md#waits-and-faults). Ke
 
 **Bootstrap allowance.** Move assumptions out as each real path becomes portable. Inventory the remainder. Keep translation, ordering and device checks concrete on Q35. Cross-compilation of a driver proves nothing about live DMA isolation on a different board. Share image parsing while checking the selected machine, ABI, layout and entry constraints before use.
 
+Apply [architecture-aware development](14-architecture-and-effects.md#describing-a-project) to the common microkernel, CPU, board, firmware and Monitor components. A common client can request an execution operation through an approved interface. Check it for accidental use of a target register, inline operation or private type. Building on two CPUs tests a different claim from compliance with these boundaries.
+
 ## Two UEFI demonstrations
 
 **Q116–Q117.** Exercise two actual QEMU boots with one CPU and 128 MiB each. The [first reference machine](../adr/0006-first-reference-machine.md) remains the Stage 0 acceptance target. The Arm guest is an early test of the abstraction.

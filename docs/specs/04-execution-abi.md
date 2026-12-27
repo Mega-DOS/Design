@@ -6,7 +6,7 @@
 
 The loader hands one physical image to the kernel. The assembler starts with a private address space and two file grants. This specification traces how the machine gets from the first boundary to the second.
 
-**Must** identifies an invariant. [ADR 0006](../adr/0006-first-reference-machine.md) selects x86-64 first. [ADR 0014](../adr/0014-native-abi.md) chooses one native calling convention per CPU. A2 fixes the bootstrap file formats and extensions. [A3](#a3--disk-loader-entry-and-kernel-entry) and [A5](#a5--program-launch) specify the machine state before the first C call. The proposed record encodings, limits and example numbers can change before ABI 1. Trap registers remain open. [05 Boot policy](05-boot-policy.md) decides which image can run. The [glossary](../../GLOSSARY.md) defines the shared terms.
+**Must** identifies an invariant. [ADR 0006](../adr/0006-first-reference-machine.md) selects x86-64 first. [ADR 0014](../adr/0014-native-abi.md) chooses one native calling convention per CPU. A2 fixes the bootstrap formats, native record layout and placement rules. [A3](#a3--disk-loader-entry-and-kernel-entry) and [A5](#a5--program-launch) specify the machine state before the first C call. The remaining numeric assignments and proposed handoff and launch encodings can change before ABI 1. Trap registers remain open. [05 Boot policy](05-boot-policy.md) decides which image can run. The [glossary](../../GLOSSARY.md) defines the shared terms.
 
 ## A1 · Calls between C and assembly
 
@@ -53,7 +53,7 @@ For example, the linker can resolve a call from `COPY.OBJ` to a routine in `IO.L
 
 **Compatibility boundary.** A1 governs data widths and calling conventions. An AMD64 COFF machine tag alone cannot establish ABI compatibility. Reuse standard encodings where they serve Mega-DOS. Omit unused features and give any Mega-DOS extension an explicit identifier and version so tools can reject unsupported requirements. Preserve the meaning of standard fields.
 
-**Proposed bootstrap subset.** Start with ordinary sections, symbol and string tables, AMD64 relocations and indexed static archives. Read selected members within a bounded workspace. Leave import libraries, implicit linker directives, COMDAT selection and Windows debugging records outside the initial requirements. Diagnose unsupported features that affect the link, including the archive member and relocation site where applicable.
+**Bootstrap subset.** Start with ordinary sections, symbol and string tables, the [two AMD64 relocations](09-native-tools.md#amd64-link-time-relocations) and indexed static archives. Read selected members within a bounded workspace. Leave import libraries, implicit linker directives, COMDAT selection and Windows debugging records outside the initial requirements. Diagnose unsupported features that affect the link, including the archive member and relocation site where applicable.
 
 **The loadable unit.** A native program unit has a manifest and typed streams for code, immutable data, writable data, relocations and its own resources. Flattening that unit produces a single [PE32+ image](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format). A self-contained command can run from that stream alone. An application can own multiple units and shared resources. Its [ZIP representation](../adr/0001-program-units-and-applications.md) belongs to application interchange.
 
@@ -61,11 +61,25 @@ For example, the linker can resolve a call from `COPY.OBJ` to a routine in `IO.L
 
 At Stage 0 the tools can exchange the same byte streams through memory or files and need only the formats their own build uses. Both Stage 1 offline builds must work without extended properties, a type registry, ZIP, a general serialization service or a filesystem that can split a unit into named streams. At Stage 1 the native toolchain must also produce every executable required for the next boot, including the platform loader.
 
-**Proposed x86-64 loader.** Derive one bounded description of the image from the PE headers and section table. Later, a native unit manifest can supply that same description directly. The same validation and mapping rules apply to both forms.
+### Loading a fixed image
+
+Derive one bounded image description from the PE headers and section table. The same validation and mapping rules apply when a native unit manifest supplies the description directly. The disk and monitor paths can use the same checks with different byte sources.
 
 - Check architecture, ABI, entry point, image size, section count, bounds and alignment before mapping. For each region distinguish initialized bytes, memory extent and permissions. [PE file alignment](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers) can round the raw size above the virtual size. Exclude padding, zero the uninitialized tail and clear unused bytes on exposed pages.
 - Statically link the bootstrap units. Reject unsupported directories or fix-ups that affect loading, unresolved imports, overlapping mapped pages, writable executable aliases and entry points outside aligned, initialized executable code. Reject out-of-range relocations before applying them. Keep the firmware loader’s relocation requirements separate from the fixed placement of the first kernel.
-- Link the kernel for a physical address reserved by the machine profile. Reject placement conflicts. User units link at virtual addresses in separate address spaces. Two drivers may use identical virtual addresses with distinct private backing pages.
+- Use the linker’s declared virtual base for an ordinary user unit. Default to `0x40000000`. Reject a conflict in that address space. Two processes can use the same virtual addresses with private backing frames. Keep load-time rebasing of user units outside the first profile.
+- Give the first independently linked kernel a fixed physical load address in the machine profile. Enter with the required [identity mappings](#a3--disk-loader-entry-and-kernel-entry). Once resident, copy the kernel, HAL and Monitor to other frames and remap their linked virtual addresses to the copies. Aliasing the same physical frames cannot free them. Keep the [next load area reclaimable](07-microkernel-and-hal.md#placing-and-starting-a-replacement). The base and capacity still need measurement against both firmware maps.
+
+**Sections.** On the reference machine use 4 KiB memory alignment. Default to 512-byte file alignment and accept 4 KiB file alignment to facilitate direct mapping. Keep PE headers out of ordinary process mappings. Permit multiple pages per section within the target’s address and resource limits. Omit empty sections.
+
+| Section | Contents | Mapped permissions |
+| --- | --- | --- |
+| `.text` | Initialized machine instructions, including entry | Read and execute |
+| `.rdata` | Constants and immutable tables | Read |
+| `.data` | Initialized mutable data | Read and write |
+| `.bss` | Zero-initialized storage with zero raw size | Read and write |
+
+Keep `.bss` available to the assembler. A linker can fold it into the zero-filled tail of `.data` if alignment and permissions agree. Emit zeros for any part of that tail covered by file alignment. A loader must zero the remaining virtual extent. Expose no file padding or residual frame contents. See the [PE section header rules](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers).
 
 06 defines source restrictions. [09 Native tools](09-native-tools.md#selecting-objects-and-library-members) covers selection and the evidence each tool supplies. Dynamic linking, plug-ins and [multi-target packaging](../future-goals.md#universal-binaries) are outside the bootstrap demonstration.
 
@@ -73,7 +87,28 @@ At Stage 0 the tools can exchange the same byte streams through memory or files 
 
 **Version the contract independently.** ABI 0 is experimental. Rebuild disposable fixtures when it changes. Never bless an old Microsoft x64 or LLP64 object by adding a label. Aim to freeze ABI 1 during Stage 0. A new compiler, OS release or optional feature alone does not change that generation. Advance it for an incompatible change. A consumer must explicitly support the given generation. It cannot infer compatibility from a smaller number.
 
-**Describe the requirements.** Use a bounded record beginning with the eight ASCII bytes `Mega-DOS`. Give the record its own schema version and byte length. Identify the ABI generation, target machine, data model, calling convention and required processor, runtime and loader features. Identify the intended role, including ordinary code usable by several roles. An image declares one role such as command, service, driver or kernel. Reserve room to extend the roles later. A role constrains where the image may run. Only the launch or boot policy can give it authority.
+Use the same **32-byte fixed record** for an object and a native image. Offsets below are hexadecimal. Multibyte integers are unsigned, naturally aligned and little-endian.
+
+| Offset | Size in bytes | Field |
+| --- | ---: | --- |
+| `00` | 8 | ASCII `Mega-DOS` without a terminator |
+| `08` | 2 | Record schema version |
+| `0A` | 2 | Record length in bytes, exactly 32 in the first schema |
+| `0C` | 2 | ABI generation |
+| `0E` | 2 | COFF machine, `0x8664` for AMD64 |
+| `10` | 1 | Data model, LP64 on x86-64 |
+| `11` | 1 | Calling convention, System V AMD64 under A1 on x86-64 |
+| `12` | 1 | Binary role mask |
+| `13` | 1 | Flags |
+| `14` | 4 | Required CPU features |
+| `18` | 4 | Required runtime features |
+| `1C` | 4 | Required loader features |
+
+**Roles.** Use `0x01` for an ordinary program, `0x02` for a service, `0x04` for a driver, `0x08` for the microkernel, `0x10` for a platform loader and `0x20` for a shared library. Reserve `0x40` and `0x80`. Reserving a library role imposes no dynamic linking requirement. A role constrains the use of a binary. Only the launch or boot policy can give it authority.
+
+An object must have at least one checked role. An image must have exactly one. For example, `0x09` on a checked arithmetic object permits use in either a program or the kernel. The selected image role must occur in every included object’s mask. [06 C1](06-base-languages.md#checking-an-objects-roles) defines how a producer checks the requested set. The [A4 module role](#a4--handoff-directory) describes startup responsibility and has its own encoding. For example, kernel role 1 in that directory corresponds to binary bit `0x08`. Never copy one field into the other.
+
+For each of the three feature sets take the bitwise union over all included objects. Exclude unselected members. Reject a union exceeding the build target. For example, selecting a routine requiring AVX2 either adds the requirement to the executable or fails the build. The loader checks the result against available facilities before execution. An optional instruction in an unselected member cannot raise the baseline.
 
 | Producer | Consumer check |
 | --- | --- |
@@ -84,7 +119,11 @@ At Stage 0 the tools can exchange the same byte streams through memory or files 
 
 Reject missing, duplicate, truncated or contradictory declarations, unsupported versions or required features and nonzero reserved fields. Bound all offset and length arithmetic before accessing a record. Report the affected input, expected target and mismatch. An explicit firmware build may use the adapter described in A3. Ordinary links must reject foreign objects. Neither these checks nor the signature bytes authenticate a publisher.
 
-**Finding the record.** Validate the MZ header, read the little-endian `e_lfanew` at file offset `0x3c`, and check the PE signature and header bounds there. Locate the record backwards from that offset by a fixed, documented distance for the bootstrap encoding. Require the record to fit entirely in the stub reservation and check its length. Never search the file for a matching string. For example, a 32-byte reservation at `0xa0` would end at `0xc0`. The PE signature, 20-byte file header, 240-byte optional header and one 40-byte section header would then end at offset 496. Recompute header size and alignment for the actual sections. This is a sizing example. Exact field widths, offsets and extension rules still need fixtures.
+**Finding the record.** Validate the MZ header, read the little-endian `e_lfanew` at file offset `0x3c` and check the PE signature and header bounds there. Check for underflow and sufficient stub space before reading the fixed record at `e_lfanew − 32`. Never search for a matching string. A future schema can put bounded extension bytes immediately **before** this record, toward lower offsets. The fixed record stays in place. Reject extensions under the first schema.
+
+**Sizing example.** A record at `0xa0` ends at a PE signature at `0xc0`. Add 4 signature bytes, a 20-byte file header, a 240-byte optional header and 40 bytes per section. One section ends the headers at 496 bytes. Four take 616 bytes, rounded up to 1 KiB at the default file alignment. Compute the actual size with checked arithmetic.
+
+**Implementation boundary.** [MD-Core #52](https://github.com/Mega-DOS/MD-Core/issues/52) used the experimental 16-byte `MD0-SYSV-LP64-NR` marker at DOS header offset `0x24` and in [link-only inputs](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/tools/build/x86_native.py#L75-L106). Its [one-section program](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/monitor/docs/program.md#accepted-image) exercises a smaller profile. Rebuild those fixtures for the new record. [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) still needs numeric schema, data-model and convention IDs, flag and feature assignments and complete independent byte fixtures.
 
 ### Distinguishing Mega-DOS from Windows
 
@@ -132,7 +171,7 @@ The [single linked Q35 image](https://github.com/Mega-DOS/MD-Core/blob/439628222
 
 **One entry.** The disk loader and [monitor go](07-microkernel-and-hal.md#placing-and-starting-a-replacement) use the same image checks, placement rules, fresh `MDBH` directory, A3 machine state and kernel entry. Identify every loaded module and its live extents. Use the same format even if one EFI file contains the whole set. A raw address experiment can ignore the directory.
 
-**Migration from Stage 0.** [MD-Core at 19aae37](https://github.com/Mega-DOS/MD-Core/tree/19aae37051e5b32298490b2415b31a06dd95e5e2) still [calls the kernel](https://github.com/Mega-DOS/MD-Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/hal/cpu/x86_64/takeover.S) with `RCX`, `RDX` and 32 bytes of home space. Its [raw jump](https://github.com/Mega-DOS/MD-Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/hal/cpu/x86_64/handoff.S) supplies no directory. Change the calling sequence and its [stack checks](https://github.com/Mega-DOS/MD-Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/hal/tools/x86_stack.py) together. The private record can exercise the new entry sequence before the full directory exists.
+**Migration from Stage 0.** [MD-Core #52](https://github.com/Mega-DOS/MD-Core/issues/52) exercised native kernel, driver and command entry with the private boot record. The current [raw address transfer](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/cpu/x86_64/handoff.S) supplies no directory. The [directory checker](https://github.com/Mega-DOS/MD-Core/issues/53) and [frame planner](https://github.com/Mega-DOS/MD-Core/issues/55) precede the independent kernel trials from [disk](https://github.com/Mega-DOS/MD-Core/issues/56) and [monitor](https://github.com/Mega-DOS/MD-Core/issues/58).
 
 On a warm transfer build the map from current ownership. Reserve the old execution path until the last instruction that needs it. Carry forward verified boot-source facts and still valid platform data, including the ACPI root and optional display description. Never pass an obsolete free list, a firmware handle or a live grant. Boot services have already ended. Reevaluate device state. Origin is diagnostic. A monitor transfer cannot select an installed pair, start or confirm a trial, or count as a disk boot.
 
@@ -314,5 +353,7 @@ The proposed `svc #0` used `x8` for the selector, `x0–x7` and `x9–x10` for t
 | 04-X · A5 | Launch a driver and an ordinary tool with different records. Inspect their stacks and registers before the first C call. | Both start through the same ABI. Each sees only its own record, no synthetic caller and no special driver frame. |
 | 04-Y · A6 | Repeat the [wide exit test](https://github.com/Mega-DOS/MD-Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/test/q35/execution/check_program_image.py#L75-L89) with successful transfers and exit status 2⁴⁰. | The launcher reports 1099511627776. The output remains incomplete and the log complete. |
 | 04-Z · A2 | Try a valid native command, an EFI image, a Windows image, a mismatched role, a missing marker, a duplicate object declaration, a bogus `e_lfanew` and a decoy signature in the payload. Execute the default stub under DOS. | Only the native command passes command admission. No failure grants authority or replaces a working output. DOS prints both lines and returns an error. |
+| 04-AA · A2 | Link a `0x09` helper into a command and then a kernel. Try the same mask on an image, a reserved bit, an unsupported schema and a wrong CPU feature. | The helper works in both roles. Invalid inputs fail before use. Only selected members affect requirements. |
+| 04-AB · A2 | Load four sections with both file alignments. Compare a separate `.bss` against a folded zero tail. Try a base conflict, a header entry and a required load fix-up in a fixed image. | Identical initialized and zeroed storage, no visible padding, no header mapping for a user image. Invalid cases fail without moving the image. |
 
 06 defines the C types and permitted declarations. 07 specifies service receive and reply operations, blocked threads, startup recipes and teardown. 08 defines persistent formats separately. 10 assigns service operations and defines how larger launches are prepared within bounded storage.

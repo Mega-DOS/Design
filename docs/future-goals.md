@@ -140,6 +140,8 @@ Remove the framework and work offline. Open two native windows, edit and save a 
 
 ### Developer tools and other environments
 
+Build richer development tools on the [shared architecture and effect analysis](specs/14-architecture-and-effects.md#explaining-a-build). Explore continuous editor feedback, dependency diagrams, historical comparisons and browsing reports through filesystem views. A developer could ask what breaks if a component disappears or a different CPU is selected, with no change to the published build. Keep essential checks and text explanations available without these optional tools.
+
 Explore symbolic debugging, profiling and system tracing in the optional [Monitor job](specs/07-microkernel-and-hal.md#the-monitor-job). A future virtual machine or container manager could also use ordinary job facilities. Decide authority and any privileged mechanisms separately under the [kernel admission test](specs/13-kernel-and-ports.md#where-behavior-belongs).
 
 ## Applications and language support
