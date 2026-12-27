@@ -145,7 +145,7 @@ Keep all live state resident in RAM. Use hardware address translation, page perm
 
 **Retire the loader.** By toolchain self-hosting, copy the facts needed by the running system into owned storage, switch stacks and mappings, and release loader-only code and scratch pages after their final reference and device operation. Reuse those frames. Repeat memory inspection and the independent read. Neither may call the loader or depend on its old addresses. Keep the permanent HAL, microkernel and monitor charged.
 
-**Exit test.** On this machine the native C compiler, assembler and linker must build working replacements from source. Run the replacements together to rebuild the toolchain without the seed tools or host assistance, as described in [09](09-native-tools.md#stage-0--replacing-the-tools). The boot program, HAL and microkernel may still be cross-built. No DOS prompt, editor, installer or complete OS rebuild is required here.
+**Exit test.** On this machine the native C compiler, assembler and linker must build working replacements from source. Run the replacements together to rebuild the toolchain without the seed tools or host assistance, as described in [09](09-native-tools.md#stage-0--replacing-the-tools). The [Stage 0 platform](../../GLOSSARY.md#machine-and-installation) may remain cross-built. It includes the temporary boot program, HAL, microkernel, machine monitor, supervisor, serial driver, console service, NVMe driver and file service. Apply the [initial criticality decisions](06-base-languages.md#stage-0-critical-components) throughout. No DOS prompt, editor, installer or complete OS rebuild is required here.
 
 ### When the test kernel fails
 

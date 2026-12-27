@@ -32,6 +32,21 @@ A **restricted build** in 04, 06 and 09 is an output requiring a C6 proof. An Ex
 
 At Stage 1 the native tools must rebuild the entire base system. Both native and richer production tools must enforce the required checks for each target. For ordinary userland, impose a coding restriction for memory use only after a reproducible failure of the [02 P1 workloads](02-reference-machine.md#p1--two-workloads-to-demonstrate) identifies the cause. Prefer a local fix. The 128 MiB physical limit, job accounting, protection and safe failure requirements still apply.
 
+### Stage 0 critical components
+
+Use C23 and necessary assembly for the initial platform and toolchain under [#20](https://github.com/Mega-DOS/MD-Design/issues/20). This keeps the first self-build independent of an Objective-C translator and runtime. Stage 1 retains its language targets.
+
+| Output | C6 stack proof | Reason |
+| --- | --- | --- |
+| Boot program, HAL, microkernel and machine monitor | Required | Privileged execution, including the firmware adapter, native entry, traps, interrupts and emergency paths |
+| Executive supervisor | Required | Containment and recovery when another service fails |
+| NVMe driver | Required from the first read | The controller can alter persistent storage even when a client requested only a read |
+| File service with persistent storage | Required | Publication and recovery protect the last working files |
+| Serial driver and console service | Exempt while the HAL retains independent emergency console access | The armed monitor must still handle failure with both processes stopped |
+| Compiler, assembler and linker | Ordinary programs | Their failure can discard a build attempt while preserving the last working output |
+
+Cross-building a critical output leaves its proof obligations intact. Cover every entry and all linked support, including shared helpers, under [C6](#static-stack-bounds). Classify a combined RAM and disk file service as one critical output.
+
 ### Checking an object’s roles
 
 **Q84, Q87–Q88.** Select the intended [binary roles](04-execution-abi.md#identifying-a-native-binary) before compiling or assembling. Default to an ordinary program. Request additional roles explicitly. Require every applicable rule for every requested role. Fail the request if any role fails. Never silently discard a role. Keep the assurance requirements in the build description alongside the roles.
@@ -309,5 +324,6 @@ Use a restricted build for C6 proof tests unless the case specifies another targ
 | 06-X · C2 | When userland supports swizzling, warm the lookup cache, save the slice implementation and exchange it with a compatible method returning 99. Repeat the original send in a second process. | The first process sees 99 through a fresh send and 35 through the saved pointer. The second process still sees 35. |
 | 06-Y · C1, C6 | Select a critical early driver. Try C23 and Objective-C23 builds with complete evidence, then omit an ARC cleanup target or require a runtime file on the disk the driver serves. | Either language is eligible. The missing edge fails the proof. The unavailable file fails the startup inventory check. Both failures leave a usable build. |
 | 06-Z · C1, C7 | In each generation build a feature probe unused by DOS. Inject a missing diagnostic and, separately, a leak on partial construction of the first Objective-C service. | The corresponding language test fails even if DOS boots. Report the responsible tool or runtime and preserve the working set. |
+| 06-AA · Stage 0 | Link an unbounded recursive helper first into the ordinary compiler, then into each critical output. Stop the serial driver and console service and request BREAK on an armed machine. | Ordinary compilation permits recursion. Each critical link rejects the unbounded path even in a cross-build. The HAL and machine monitor still accept BREAK and report the failure. |
 
 **Next evidence.** Build representative loader, parser and service routines. Measure the cost of the largest inputs and identify any C23 facilities the candidates lack. Evaluate a new restriction only if a specific risk or cost warrants it under ADR 0002.

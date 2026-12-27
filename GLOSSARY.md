@@ -508,6 +508,14 @@ The [design principle](docs/adr/0012-progressive-extension.md) of adding capabil
 
 The one-time **bootstrap system** on which the native toolchain first achieves **self-hosting**. It provides just enough of Mega-DOS to test the machine and build its successors.
 
+**Stage 0 platform**
+
+The part of **Stage 0** that boots the machine, runs programs and supplies ordinary input, output and storage. It can remain cross-built while the **native toolchain** replaces itself.
+
+**Native toolchain**
+
+The compiler, assembler, linker and indispensable support that run on Mega-DOS to turn the original sources into working replacements. A required build transformation belongs to this set even when a service performs it.
+
 **Stage 1**
 
 The first **DOS** workstation built from **Stage 0** and capable of **self-hosting** the entire **base system**. It is the starting point for all further development.
