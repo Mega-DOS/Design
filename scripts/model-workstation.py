@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the provisional 128 MiB budget for MD-Design #21 in 4 KiB frames.
+"""Check the provisional 128 MiB budget for Design #21 in 4 KiB frames.
 
 Co-authored by Mega-DOS contributors and OpenAI Codex. See scripts/LICENSE.
 This is a host calculation. See research/workstation-memory.md for assumptions.
@@ -312,7 +312,7 @@ if __name__ == "__main__":
         raise SystemExit("Run without -O to keep the budget checks enabled.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reports", type=Path, action="append", default=[],
-                        help="MD-Core regression directory for d3f615d or 1bdb9b2 (repeatable)")
+                        help="Core regression directory for d3f615d or 1bdb9b2 (repeatable)")
     args = parser.parse_args()
     for directory in args.reports:
         check_reports(directory)

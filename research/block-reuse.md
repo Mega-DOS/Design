@@ -2,9 +2,9 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-**All 1,485 interruption outcomes passed.** The important case in [#7](https://github.com/Mega-DOS/MD-Design/issues/7) occurs when both retained checkpoints already report zero references. The publication displacing the last owner still has to finish. The [experiment](../scripts/model-block-reuse.py) found 90 such interruption points across the two layouts, 45 on the way into swap and 45 on the way back. It also found 45 points where the new VM reservation was readable but could not yet authorize paging.
+**All 1,485 interruption outcomes passed.** The important case in [#7](https://github.com/Mega-DOS/Design/issues/7) occurs when both retained checkpoints already report zero references. The publication displacing the last owner still has to finish. The [experiment](../scripts/model-block-reuse.py) found 90 such interruption points across the two layouts, 45 on the way into swap and 45 on the way back. It also found 45 points where the new VM reservation was readable but could not yet authorize paging.
 
-Run from MD-Design with Python 3 and a temporary directory that supports sparse 16 TiB files. Both scripts use assertions.
+Run from Design with Python 3 and a temporary directory that supports sparse 16 TiB files. Both scripts use assertions.
 
 ```sh
 python3 -B scripts/model-block-reuse.py

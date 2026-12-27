@@ -2,7 +2,7 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-[Stage 0 monitor review](https://github.com/Mega-DOS/MD-Design/issues/31) · 24 December 2026 · [COM1 on the reference machine](../docs/specs/02-reference-machine.md#m2--x86-64-reference-configuration)
+[Stage 0 monitor review](https://github.com/Mega-DOS/Design/issues/31) · 24 December 2026 · [COM1 on the reference machine](../docs/specs/02-reference-machine.md#m2--x86-64-reference-configuration)
 
 **Yes, while the monitor owns the UART.** Look for the break indicator in line status. An ordinary zero byte is valid [binary payload](../docs/specs/07-microkernel-and-hal.md#machine-monitor). For automated transfers, use a dedicated serial stream and send BREAK separately through the QEMU Machine Protocol (QMP).
 

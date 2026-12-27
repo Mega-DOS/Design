@@ -8,11 +8,11 @@ An assembler finishes and exits. The linker starts later, opens the object by na
 
 ## The first RAM workspace
 
-**Stage 0.** Use [monitor buffers](07-microkernel-and-hal.md#running-tools-from-memory) for the first experiments. The operator can supply the input and take the output away. A compiler that discovers an include name halfway through a build needs a workspace it can search. Give the tools a directory grant and a small file service in its own address space. Present the workspace as `RAM:` to clients with access. Make this available before depending on a writable disk. [Wayfinder #40](https://github.com/Mega-DOS/MD-Design/issues/40) tracks the exact operations and memory budget.
+**Stage 0.** Use [monitor buffers](07-microkernel-and-hal.md#running-tools-from-memory) for the first experiments. The operator can supply the input and take the output away. A compiler that discovers an include name halfway through a build needs a workspace it can search. Give the tools a directory grant and a small file service in its own address space. Present the workspace as `RAM:` to clients with access. Make this available before depending on a writable disk. [Wayfinder #40](https://github.com/Mega-DOS/Design/issues/40) tracks the exact operations and memory budget.
 
 Support just the operations the build exercises. Start with a single writable tree, bounded names and lookup, directory traversal, creation, reading, writing, seeking, replacement and deletion. Give independent opens independent positions. Test an include, an object, a temporary file and a replaced executable. Keep monitor inspection available without a healthy file service. Cross the boundary by granting or copying a particular input or output. Never require the monitor to mount the tree or a process to inspect another process’s virtual memory.
 
-Reuse the native object, tree and transaction code as it becomes available. The [first disk workspace](https://github.com/Mega-DOS/MD-Design/issues/34) can have its own temporary format. Stage 0 can do without snapshot administration, service restart with preserved contents, paging, replication and the final disk format.
+Reuse the native object, tree and transaction code as it becomes available. The [first disk workspace](https://github.com/Mega-DOS/Design/issues/34) can have its own temporary format. Stage 0 can do without snapshot administration, service restart with preserved contents, paging, replication and the final disk format.
 
 ## The permanent RAM volume
 

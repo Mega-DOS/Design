@@ -18,7 +18,7 @@ For Mega-DOS, [additional copies](triple-checkpoints.md) protect against bounded
 
 ## Replaying the boot decision
 
-This is a design walkthrough for [issue #8](https://github.com/Mega-DOS/MD-Design/issues/8). Assume A/7 was accepted, B/8 is pending and current installation trust is established unless the row says otherwise. The [ring model](quad-checkpoints.md#publication-loss-and-recovery) exercises the storage evidence. The loader interprets the protected files using [05 B1–B5](../docs/specs/05-boot-policy.md#b2--stage-and-arm-one-trial).
+This is a design walkthrough for [issue #8](https://github.com/Mega-DOS/Design/issues/8). Assume A/7 was accepted, B/8 is pending and current installation trust is established unless the row says otherwise. The [ring model](quad-checkpoints.md#publication-loss-and-recovery) exercises the storage evidence. The loader interprets the protected files using [05 B1–B5](../docs/specs/05-boot-policy.md#b2--stage-and-arm-one-trial).
 
 | What survives the reset | Decision |
 |---|---|

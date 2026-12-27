@@ -2,7 +2,7 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-[Wayfinder #11](https://github.com/Mega-DOS/MD-Design/issues/11) · 24 December 2026 · Boot experiment. [ADR 0006](../docs/adr/0006-first-reference-machine.md) adopted x86-64, UEFI, NVMe and a 128 MiB reference budget after this comparison.
+[Wayfinder #11](https://github.com/Mega-DOS/Design/issues/11) · 24 December 2026 · Boot experiment. [ADR 0006](../docs/adr/0006-first-reference-machine.md) adopted x86-64, UEFI, NVMe and a 128 MiB reference budget after this comparison.
 
 **Keep UEFI. Start at 128 MiB and measure down.** Two standard QEMU boards loaded a 64-bit EFI program from NVMe, supplied a linear framebuffer and reached code running after `ExitBootServices`. At 64 MiB the PC still worked, with only 15.72 MiB free before exit. Upstream Arm firmware stopped in memory initialization. A separate PC boot sector reached 64-bit execution at 16 MiB with SeaBIOS. That answers the emulation question without requiring a legacy boot path in Mega-DOS.
 
@@ -66,7 +66,7 @@ Neither laptop has been tested. Inventory the existing OS first, then use a sepa
 
 1. Check the firmware can run the x64 EFI image under the owner's existing boot policy. Record the firmware revision and any signing requirement. Capture the framebuffer address, pitch, format and mode and identify the built-in keyboard path.
 2. Record the actual PCI storage function and upstream bridges. Distinguish directly visible NVMe, SATA AHCI, Intel VMD and USB boot media. A firmware read from a USB stick does not show that the native NVMe driver can reach the internal disk.
-3. Record ACPI, [DMAR and device scope](https://www.kernel.org/doc/html/latest/arch/x86/iommu.html). Check the actual DMA route. On the chosen emulator, retire firmware I/O and verify a known block using each rebuilt user-space driver. Prove the allowed transfer, denial outside its grant and safe retirement of in-flight requests. Repeat without isolation and without approval as [#11](https://github.com/Mega-DOS/MD-Design/issues/11) requires.
+3. Record ACPI, [DMAR and device scope](https://www.kernel.org/doc/html/latest/arch/x86/iommu.html). Check the actual DMA route. On the chosen emulator, retire firmware I/O and verify a known block using each rebuilt user-space driver. Prove the allowed transfer, denial outside its grant and safe retirement of in-flight requests. Repeat without isolation and without approval as [#11](https://github.com/Mega-DOS/Design/issues/11) requires.
 
 ## Booting through a named EFI option
 

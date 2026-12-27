@@ -8,7 +8,7 @@ A developer saves a source file after preparing an OS update. The new system fai
 
 **Must** identifies a requirement. D4–D6 describe how the Executive presents stored bytes to applications. D7–D9 propose a layout to test. D10–D11 separate local object identity, revision history and document tracking. D12–D14 cover saving, sharing and integrity. The exact interface and physical encoding remain open for discussion.
 
-**Stage boundary.** D1 and D2 describe a native installation. The [Stage 0 writable workspace](https://github.com/Mega-DOS/MD-Design/issues/34) may use an early filesystem driver. Compare a small native subset and alternatives such as exFAT before choosing. Keep the workspace distinct from the EFI System Partition. Define what a completed write, interrupted replacement and reopen mean on that format. Never infer native transaction or snapshot guarantees from the ability to read and write a file.
+**Stage boundary.** D1 and D2 describe a native installation. The [Stage 0 writable workspace](https://github.com/Mega-DOS/Design/issues/34) may use an early filesystem driver. Compare a small native subset and alternatives such as exFAT before choosing. Keep the workspace distinct from the EFI System Partition. Define what a completed write, interrupted replacement and reopen mean on that format. Never infer native transaction or snapshot guarantees from the ability to read and write a file.
 
 **Backing stores.** [11 Datasets and RAM volumes](11-datasets.md) shares the native object and transaction model with volatile storage. Disk checkpoints, media protection, durable receipts and recovery across reset apply to persistent media. The first RAM workspace needs only the operations its tools exercise.
 
@@ -211,7 +211,7 @@ If a release would drop the last durable reference to a pinned node, defer it wi
 
 **Reuse test.** Never spend a release in the transaction that made it. Require a durable allocation state permitting reuse and no claim from any selectable generation, retained tree, queued obligation, open version, reservation or outstanding transfer. Check both generations even when the latest count is zero. Under ordered interruption a complete first checkpoint copy can make a generation recoverable. Finish all required copies before acknowledging durability or recycling storage protected by the displaced copy. Never use this rule alone to decide whether a newer generation was lost (D14). A sibling restore must preserve VM reservations under D2.
 
-**From a file to reserved swap.** Follow one block of revision 7 through [#7](https://github.com/Mega-DOS/MD-Design/issues/7). Assume no other claims and successful I/O on the uninterrupted path. The checkpoint numbers illustrate the order of events.
+**From a file to reserved swap.** Follow one block of revision 7 through [#7](https://github.com/Mega-DOS/Design/issues/7). Assume no other claims and successful I/O on the uninterrupted path. The checkpoint numbers illustrate the order of events.
 
 | Checkpoint | What happens to the block |
 | --- | --- |
@@ -237,7 +237,7 @@ Prefer nearby placement for related blocks within a subtree when geometry and re
 
 Try 64 MiB allocation groups with 1 MiB slabs and 4 KiB blocks. A group has 16,384 blocks. A 2 KiB bitmap leaves **at most** 2 KiB of a 4 KiB page before headers, identities, integrity fields and other accounting. Experiment with disposable summaries of contiguous free runs per slab. For a 4 MiB write preference, find four adjoining free slabs at a suitable device offset, checking the bitmap and all holds before allocation. Ignore stale hints after moving media. Honor independent write and discard limits, including alignment across group boundaries. No minimum file size or mandatory consolidation follows from a hint. See [flash geometry](../../research/flash-allocation.md).
 
-[Hierarchical allocation (#27)](https://github.com/Mega-DOS/MD-Design/issues/27) extends the experiment through allocation regions and stops at **allocation nodes**. Try 4 GiB regions and 256 GiB nodes. The format must represent exclusive ownership of one whole node or a run of adjacent nodes compactly, without one allocation record per constituent block. A large non-CoW binary is a motivating case. Account for reserved metadata holes and keep checksum coverage independent of the allocation encoding. Defer the specialized request API.
+[Hierarchical allocation (#27)](https://github.com/Mega-DOS/Design/issues/27) extends the experiment through allocation regions and stops at **allocation nodes**. Try 4 GiB regions and 256 GiB nodes. The format must represent exclusive ownership of one whole node or a run of adjacent nodes compactly, without one allocation record per constituent block. A large non-CoW binary is a motivating case. Account for reserved metadata holes and keep checksum coverage independent of the allocation encoding. Defer the specialized request API.
 
 Reserve a hard minimum for worst-case bounded publication, recovery and reclamation. Admit work only if the remaining resources guarantee completion or safe recovery. Charge metadata including all copies, without a percentage ceiling. Target the larger of this minimum and 10% of allocatable capacity, revisiting the percentage for large devices.
 

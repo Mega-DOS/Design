@@ -34,7 +34,7 @@ At Stage 1 the native tools must rebuild the entire base system. Both native and
 
 ### Stage 0 critical components
 
-Use C23 and necessary assembly for the initial platform and toolchain under [#20](https://github.com/Mega-DOS/MD-Design/issues/20). This keeps the first self-build independent of an Objective-C translator and runtime. Stage 1 retains its language targets.
+Use C23 and necessary assembly for the initial platform and toolchain under [#20](https://github.com/Mega-DOS/Design/issues/20). This keeps the first self-build independent of an Objective-C translator and runtime. Stage 1 retains its language targets.
 
 | Output | C6 stack proof | Reason |
 | --- | --- | --- |

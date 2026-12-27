@@ -4,7 +4,7 @@
 
 **The fourth checkpoint copy costs one page per publication.** Dropping the third copy of each changed upper metadata page pays that cost as soon as one such page changes. The [adaptive reclamation workload](selective-scrubbing.md#adaptive-batching) usually changes several. Losing both copies of a required descendant still prevents access. Losing both VPBs leaves the checkpoint rings independently discoverable.
 
-Run [model-quads.py](../scripts/model-quads.py) with `python3 -B scripts/model-quads.py` from MD-Design. The host must support temporary sparse files up to 16 TiB. No physical flash or guest filesystem is exercised.
+Run [model-quads.py](../scripts/model-quads.py) with `python3 -B scripts/model-quads.py` from Design. The host must support temporary sparse files up to 16 TiB. No physical flash or guest filesystem is exercised.
 
 ## Where the 32 blocks go
 

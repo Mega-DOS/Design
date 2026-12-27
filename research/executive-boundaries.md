@@ -2,13 +2,13 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-Research for [MD-Design #38](https://github.com/Mega-DOS/MD-Design/issues/38). The [Executive job](../docs/specs/08-disk-and-recovery.md#d6--services-in-the-executive-job) groups independently protected services. The compiler experiment uses both current CPU targets. The directory layout and performance tests remain proposals.
+Research for [Design #38](https://github.com/Mega-DOS/Design/issues/38). The [Executive job](../docs/specs/08-disk-and-recovery.md#d6--services-in-the-executive-job) groups independently protected services. The compiler experiment uses both current CPU targets. The directory layout and performance tests remain proposals.
 
 **Build and test one Executive release. Link each service separately and run it in its own user process.** Put all those processes in one job with a common memory guarantee. Share small libraries when the caller already has all the authority the operation needs. Start with one compatible system snapshot and a matching machine state. Independent service upgrades can wait.
 
 Imagine a JPEG reader failing while the editor saves `SRC:COPY.C`. The reader and the file service may have arrived in yesterday’s update. There is no reason the thumbnail decoder should have access to the file service’s pending saves. In [08 D6 and case 08-J](../docs/specs/08-disk-and-recovery.md#d6--services-in-the-executive-job), the user can lose the thumbnail while ordinary file I/O continues. That is a concrete reason to keep the microkernel.
 
-MD-Core already separates packaging from privilege. The Q35 build [links the NVMe driver separately](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/build.py#L285-L315) and carries its code as bytes inside the EFI image. The [x86-64 port](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/hal/x86_64/execution.c#L95-L102) copies those bytes into a user program page. One download can contain several independently linked programs.
+Core already separates packaging from privilege. The Q35 build [links the NVMe driver separately](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/build.py#L285-L315) and carries its code as bytes inside the EFI image. The [x86-64 port](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/hal/x86_64/execution.c#L95-L102) copies those bytes into a user program page. One download can contain several independently linked programs.
 
 ## Which things change together?
 
@@ -74,11 +74,13 @@ Giuffrida, Kuijsten and Tanenbaum report replacing every OS process, including t
 
 For Mega-DOS, selecting a complete Executive at the [next trial boot](../docs/specs/05-boot-policy.md#b2--stage-and-arm-one-trial) avoids transferring live opens and blocked calls between versions. The new system still needs to understand recovery records on disk. After a service failure [E5](../docs/specs/10-executive-and-dos.md#e5--when-a-service-fails) lets clients discard stale handles and check uncertain saves by ID. Transparent live replacement would also have to explain how a call already in progress reaches exactly one outcome across the change.
 
-## Applying this to MD-Core
+## Applying this to Core
+
+<a id="applying-this-to-md-core"></a>
 
 **Split by authority and failure.** A service earns its own process when it holds distinct grants, parses untrusted material that other services need to survive, or must remain available while a peer restarts. Keep functions together when they maintain one invariant under the same authority. A file service can implement Readable, Seekable and Writable on one open. Splitting each operation into a different process would make several parties coordinate the [same cursor](../docs/specs/10-executive-and-dos.md#opens-and-delegation).
 
-Use a library for work a caller can safely perform with what it already holds. The current [renderer](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/display/text.h) needs a validated pixel surface and a font. Moving it to `executive/lib/display/` gives it no power to map a framebuffer. Any copy linked into the privileged image must pass that image’s checks. A future console service that grants access to a terminal has a different job.
+Use a library for work a caller can safely perform with what it already holds. The current [renderer](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/display/text.h) needs a validated pixel surface and a font. Moving it to `executive/lib/display/` gives it no power to map a framebuffer. Any copy linked into the privileged image must pass that image’s checks. A future console service that grants access to a terminal has a different job.
 
 ### Public and private includes
 
@@ -108,9 +110,9 @@ For calls to another process, keep one source of truth in [IDL](../docs/specs/10
 
 ### A compiler and linker experiment
 
-At [MD-Core 4396282](https://github.com/Mega-DOS/MD-Core/tree/439628222cadf7b34fa2d9222be6575455d88123), Clang’s `-MM` output for **9 of the 14** [portable C units](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/guest_sources.py#L9-L24) named a project header outside the unit’s top-level directory on each CPU. This counts direct and transitive includes once per source, including legitimate contracts. Reproduce with each [CPU’s compiler and flags](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/ports.py#L25-L40) plus `-MM <source>`, resolving paths before comparing roots.
+At [Core 4396282](https://github.com/Mega-DOS/Core/tree/439628222cadf7b34fa2d9222be6575455d88123), Clang’s `-MM` output for **9 of the 14** [portable C units](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/guest_sources.py#L9-L24) named a project header outside the unit’s top-level directory on each CPU. This counts direct and transitive includes once per source, including legitimate contracts. Reproduce with each [CPU’s compiler and flags](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/ports.py#L25-L40) plus `-MM <source>`, resolving paths before comparing roots.
 
-For example, [Process](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/microkernel/process.c#L8-L10) includes the monitor’s [whole buffer API](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/monitor/buffers.h). It uses a reservation ID, [append and read](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/microkernel/process.c#L88-L126). Give the Stage 0 adapter just those operations. Keep naming, dropping, exporting and deciding completeness private to the monitor. Exclude the adapter from a consumer kernel under [K1](../docs/specs/07-microkernel-and-hal.md#machine-monitor).
+For example, [Process](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/microkernel/process.c#L8-L10) includes the monitor’s [whole buffer API](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/monitor/buffers.h). It uses a reservation ID, [append and read](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/microkernel/process.c#L88-L126). Give the Stage 0 adapter just those operations. Keep naming, dropping, exporting and deciding completeness private to the monitor. Exclude the adapter from a consumer kernel under [K1](../docs/specs/07-microkernel-and-hal.md#machine-monitor).
 
 I tested two small C files in a temporary directory with Apple Clang 21.0.0 (clang-2100.5.3.3) and Zig 0.14.1’s [LLD](https://lld.llvm.org/windows_support.html) 19.1.7. The provider defined `int file_private(void)` returning 7 and `int read_public(void)` calling it. The client’s `int entry(void)` called one of them. Only `file/api.h` declared the public call. Only `state.h` declared the other.
 
@@ -125,7 +127,7 @@ For each of `x86_64` and `aarch64`, use `--target=<cpu>-pc-windows-msvc -std=c23
 | Handwrite `extern int file_private(void)` and call it | No header dependency. The call linked whenever the external definition was present. |
 | Omit the provider or replace it with a version declaring the helper `static` inside the source file | LLD rejected the handwritten call. The public call still linked with the second provider. |
 
-**Use three checks.** Compile each public header alone with just its advertised dependencies. Check resolved dependency paths for every translation unit against the target’s allowed roots, including indirect includes. Finally, check external symbol references against each object’s permitted providers before combining objects, and verify which objects and archive members entered each image. Use `static` for file-local helpers. MD-Core already [inspects COFF relocations](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/driver_objects.py#L28-L77) for a narrower driver check.
+**Use three checks.** Compile each public header alone with just its advertised dependencies. Check resolved dependency paths for every translation unit against the target’s allowed roots, including indirect includes. Finally, check external symbol references against each object’s permitted providers before combining objects, and verify which objects and archive members entered each image. Use `static` for file-local helpers. Core already [inspects COFF relocations](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/driver_objects.py#L28-L77) for a narrower driver check.
 
 These were host build experiments. They establish which accidental dependencies the build can detect. The two test objects deliberately shared a link. No Executive ran, and these checks cannot contain a faulty store.
 

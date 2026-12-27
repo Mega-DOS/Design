@@ -1,14 +1,14 @@
 # What can we promise a build on the 128 MiB workstation?
 
-*Co-authored by Mega-DOS contributors and OpenAI Codex. Grok’s [review via Grok-Bot](https://github.com/Mega-DOS/MD-Design/issues/42) prompted this estimate.*
+*Co-authored by Mega-DOS contributors and OpenAI Codex. Grok’s [review via Grok-Bot](https://github.com/Mega-DOS/Design/issues/42) prompted this estimate.*
 
-**A 48 MiB checked link with the editor open leaves 50 MiB uncommitted** on the 128 MiB reference machine if Stage 1 matches the [MD-Core cold boot](https://github.com/Mega-DOS/MD-Core/issues/60#issuecomment-8130384616). Even a full 32 MiB `RAM:` volume leaves **18 MiB** in that case. The [Wayfinder #21](https://github.com/Mega-DOS/MD-Design/issues/21) model keeps the ordinary build at 32 MiB, the largest translation or checked link at 48 MiB and the Executive at 8 MiB. Leave the difference available for costs we have yet to measure.
+**A 48 MiB checked link with the editor open leaves 50 MiB uncommitted** on the 128 MiB reference machine if Stage 1 matches the [Core cold boot](https://github.com/Mega-DOS/Core/issues/60#issuecomment-8130384616). Even a full 32 MiB `RAM:` volume leaves **18 MiB** in that case. The [Wayfinder #21](https://github.com/Mega-DOS/Design/issues/21) model keeps the ordinary build at 32 MiB, the largest translation or checked link at 48 MiB and the Executive at 8 MiB. Leave the difference available for costs we have yet to measure.
 
 Aim to finish both Stage 1 workloads without swap. Keep [P1](../docs/specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) unchanged, including its fixed swap allowance and required swap-off comparison. Use **49 MiB** for firmware, low memory and holes at handoff and wherever release remains unproven. Use **7 MiB** to plan for the measured state after takeover. Charge the actual unavailable frames on every run. The independent Stage 1 boot still needs its own evidence.
 
 ## What the guest measured
 
-[MD-Core at `1bdb9b2`](https://github.com/Mega-DOS/MD-Core/tree/1bdb9b295da1f723f4d9d3c737582304a9e7a7de) put former boot services frames into the allocator and [used them for a process stack](uefi-reclamation.md#putting-the-frames-to-work). The saved QEMU run `run-xlb2a9a4` covers one CPU on `pc-q35-10.0`, two OVMF pairs and two consoles. Each row accounts for **32,768 frames of 4 KiB**. Add the two pools to get free frames at the idle prompt. Free, live image and other withheld frames sum to the whole machine.
+[Core at `1bdb9b2`](https://github.com/Mega-DOS/Core/tree/1bdb9b295da1f723f4d9d3c737582304a9e7a7de) put former boot services frames into the allocator and [used them for a process stack](uefi-reclamation.md#putting-the-frames-to-work). The saved QEMU run `run-xlb2a9a4` covers one CPU on `pc-q35-10.0`, two OVMF pairs and two consoles. Each row accounts for **32,768 frames of 4 KiB**. Add the two pools to get free frames at the idle prompt. Free, live image and other withheld frames sum to the whole machine.
 
 | Boot | Usable conventional | Released boot services | Free | Live image | Other withheld |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -21,7 +21,7 @@ Reference firmware releases **41.75–41.85 MiB**. UTM starts with more conventi
 
 The largest withholding outside the live image is 12,462 frames before release and 1,749 afterward. Rounding up to whole MiB leaves 82 frames of margin at 49 MiB and just **43 frames (172 KiB)** at 7 MiB. The 42 MiB difference is the change in the two rounded allowances. Never add a fixed 42 MiB to a boot map. Count each outstanding hold until retirement, including loader-only pages covered by [02-Y](../docs/specs/02-reference-machine.md#acceptance-cases).
 
-The live image grew by 12 frames since the [earlier measurement at `d3f615d`](https://github.com/Mega-DOS/MD-Core/issues/57#issuecomment-8112508799). Its 2,620 KiB includes the 2 MiB Monitor pool, allocator metadata and mapping window. The ledger below replaces the 655-frame charge with a 4 MiB image allowance. The largest conventional runs before release were 10,157 and 10,806 frames, both smaller than a 48 MiB build. Support scattered physical frames and test fixed, aligned placements separately with the [placement planner](https://github.com/Mega-DOS/MD-Core/blob/1bdb9b295da1f723f4d9d3c737582304a9e7a7de/microkernel/docs/placement.md).
+The live image grew by 12 frames since the [earlier measurement at `d3f615d`](https://github.com/Mega-DOS/Core/issues/57#issuecomment-8112508799). Its 2,620 KiB includes the 2 MiB Monitor pool, allocator metadata and mapping window. The ledger below replaces the 655-frame charge with a 4 MiB image allowance. The largest conventional runs before release were 10,157 and 10,806 frames, both smaller than a 48 MiB build. Support scattered physical frames and test fixed, aligned placements separately with the [placement planner](https://github.com/Mega-DOS/Core/blob/1bdb9b295da1f723f4d9d3c737582304a9e7a7de/microkernel/docs/placement.md).
 
 ## Proposed spending limits
 
@@ -63,7 +63,7 @@ The first five rows leave 113 MiB. The pager takes 2 MiB from that as a [J5 syst
 | Old pages still charged | 512 | 128 | Extra capacity while some of the failed service's pages remain unavailable |
 | **Total** | **8,192** | **2,048** | **2 MiB protected against ordinary demand** |
 
-Follow the [startup order and resident roster](../docs/specs/10-executive-and-dos.md#proposed-resident-services). Include code, read-only data, runtime state, worker stacks and fixed buffers in each service's row. Count shared pages once across [separate processes](../docs/specs/08-disk-and-recovery.md#d6--services-in-the-executive-job). For scale, the current MD-Core [read launch](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/microkernel/process.c#L44-L50) declares eight pages plus [five report pages](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/drivers/include/public/md/drivers/nvme.h#L32), **52 KiB** already inside the boot image. This single read gives no bound for a concurrent read/write driver.
+Follow the [startup order and resident roster](../docs/specs/10-executive-and-dos.md#proposed-resident-services). Include code, read-only data, runtime state, worker stacks and fixed buffers in each service's row. Count shared pages once across [separate processes](../docs/specs/08-disk-and-recovery.md#d6--services-in-the-executive-job). For scale, the current Core [read launch](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/microkernel/process.c#L44-L50) declares eight pages plus [five report pages](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/drivers/include/public/md/drivers/nvme.h#L32), **52 KiB** already inside the boot image. This single read gives no bound for a concurrent read/write driver.
 
 Charge client work to its [sponsoring job](../docs/specs/01-jobs-and-memory.md#sponsoring-executive-work). Published `RAM:` contents keep their own backing through service failure. Keep optional providers such as archive readers and indexers off the startup path. Refuse an ordinary sibling's next page at 6 MiB even when both reserves are idle. Only the selected operation can use its protected resources. Each admitted request still has to pay for [its own safe failure](../docs/specs/01-jobs-and-memory.md#j8--resource-accounting-and-safe-failure).
 
@@ -187,15 +187,15 @@ All figures except pins are MiB. The last two pairs show the same commitments wi
 
 ## Reproduce and replace the estimates
 
-Run the [host model](../scripts/model-workstation.py) from MD-Design. The second command checks the original four maps and the four allocator maps against the saved MD-Core reports. It also compares the new pools with the guest counters and requires the frame pressure scenarios to have passed.
+Run the [host model](../scripts/model-workstation.py) from Design. The second command checks the original four maps and the four allocator maps against the saved Core reports. It also compares the new pools with the guest counters and requires the frame pressure scenarios to have passed.
 
 ```sh
 python3 -B scripts/model-workstation.py
-python3 -B scripts/model-workstation.py --reports ../MD-Core/.build/regression/run-m3k8nbxl \
-  --reports ../MD-Core/.build/regression/run-xlb2a9a4
+python3 -B scripts/model-workstation.py --reports ../Core/.build/regression/run-m3k8nbxl \
+  --reports ../Core/.build/regression/run-xlb2a9a4
 python3 -B scripts/model-file-service.py
 ```
 
 For each phase retain the boot and build identities, actual owners, distinct resident frames, table and pin counts, minima, requested and approved maxima, unused commitments, demonstrably reclaimable frames and last device reference. Record disk scratch, reserved and used swap, paging traffic, elapsed time and input latency separately. When a limit fails, record the first refused operation and surviving outputs before revising it.
 
-Keep #21 open. Replace the startup and service estimates with [#20](https://github.com/Mega-DOS/MD-Design/issues/20) and [#13](https://github.com/Mega-DOS/MD-Design/issues/13), size handles and ancestry with [#14](https://github.com/Mega-DOS/MD-Design/issues/14), challenge progress with [#16](https://github.com/Mega-DOS/MD-Design/issues/16) and [#19](https://github.com/Mega-DOS/MD-Design/issues/19), and reconcile both rebuild inventories with [#39](https://github.com/Mega-DOS/MD-Design/issues/39). P1 still requires the two native generations, fresh disk reads and continuous isolation.
+Keep #21 open. Replace the startup and service estimates with [#20](https://github.com/Mega-DOS/Design/issues/20) and [#13](https://github.com/Mega-DOS/Design/issues/13), size handles and ancestry with [#14](https://github.com/Mega-DOS/Design/issues/14), challenge progress with [#16](https://github.com/Mega-DOS/Design/issues/16) and [#19](https://github.com/Mega-DOS/Design/issues/19), and reconcile both rebuild inventories with [#39](https://github.com/Mega-DOS/Design/issues/39). P1 still requires the two native generations, fresh disk reads and continuous isolation.

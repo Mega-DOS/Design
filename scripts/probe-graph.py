@@ -1,5 +1,5 @@
 """Host capacity experiment. Co-authored by Mega-DOS contributors and OpenAI Codex.
-MIT, see LICENSE. Run with python3 -B scripts/probe-graph.py from MD-Design.
+MIT, see LICENSE. Run with python3 -B scripts/probe-graph.py from Design.
 Use a private temporary directory. The generated AMD64 code is never run.
 """
 import argparse
@@ -23,7 +23,7 @@ def linker():
     lld = os.environ.get("LLD_LINK") or shutil.which("lld-link")
     if lld:
         return [lld]
-    local = HERE.parents[1] / "MD-Core/.build/tools/ziglang/zig"
+    local = HERE.parents[1] / "Core/.build/tools/ziglang/zig"
     return [local if local.is_file() else "zig", "lld-link"]
 
 
@@ -133,7 +133,7 @@ def main(work):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--core", type=Path, help="Also build and count a local MD-Core Q35 checkout")
+    parser.add_argument("--core", type=Path, help="Also build and count a local Core Q35 checkout")
     args = parser.parse_args()
     with TemporaryDirectory() as directory:
         main(Path(directory))

@@ -2,7 +2,7 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-**Host experiment for [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23).** Yes, for a small freestanding example. A C23 caller and two C++20 translation units linked with the [MD-Core entry stub](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/programs/start.S) into one AMD64 PE32+ file. The test used Apple Clang 21.0.0 (clang-2100.5.3.3) on arm64 macOS and LLD 19.1.7 through Zig. No Cygwin headers or runtime libraries entered the build.
+**Host experiment for [Wayfinder #23](https://github.com/Mega-DOS/Design/issues/23).** Yes, for a small freestanding example. A C23 caller and two C++20 translation units linked with the [Core entry stub](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/programs/start.S) into one AMD64 PE32+ file. The test used Apple Clang 21.0.0 (clang-2100.5.3.3) on arm64 macOS and LLD 19.1.7 through Zig. No Cygwin headers or runtime libraries entered the build.
 
 This experiment predates [ADR 0014](../docs/adr/0014-native-abi.md). Its LP64 objects still use Microsoft x64 calls. See the [separate call and entry probes](abi-probes.md) for what a native toolchain must change.
 
@@ -10,7 +10,7 @@ This experiment predates [ADR 0014](../docs/adr/0014-native-abi.md). Its LP64 ob
 
 | Target | `sizeof(long)` | `sizeof(void *)` | Observation |
 | --- | --- | --- | --- |
-| `x86_64-pc-windows-msvc` | 4 | 8 | The [current MD-Core target](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/ports.py#L25-L27) emits AMD64 COFF. A 32-bit `long` cannot carry the test value. |
+| `x86_64-pc-windows-msvc` | 4 | 8 | The [current Core target](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/ports.py#L25-L27) emits AMD64 COFF. A 32-bit `long` cannot carry the test value. |
 | `x86_64-pc-cygwin` | 8 | 8 | The same object format can carry LP64 code. The disassembly passes the first integer argument in RCX and returns the 64-bit result in RAX. |
 
 Both C++ files emitted the same template specialization in a COFF COMDAT section. LLD selected one copy. Both wrappers branched to it. The image had one `.text` section at `0x40001000`, 117 bytes of code and padding, and no imports. [04 A2](../docs/specs/04-execution-abi.md#a2--object-files-static-libraries-and-program-units) leaves COMDAT selection outside the proposed bootstrap subset.
@@ -21,12 +21,12 @@ Adding a throw introduced unresolved references including `__cxa_allocate_except
 
 ## Reproduce on macOS
 
-From MD-Design, use a sibling MD-Core checkout containing the pinned revision and its Zig tool. Run in a temporary directory. The final link is expected to fail because the C++ runtime is absent.
+From Design, use a sibling Core checkout containing the pinned revision and its Zig tool. Run in a temporary directory. The final link is expected to fail because the C++ runtime is absent.
 
 ```sh
 set -eu
 design=$PWD
-core=$(cd ../MD-Core && pwd)
+core=$(cd ../Core && pwd)
 work=$(mktemp -d)
 cd "$work"
 git -C "$core" show 439628222cadf7b34fa2d9222be6575455d88123:programs/start.S > start.S

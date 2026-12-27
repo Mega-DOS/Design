@@ -8,7 +8,7 @@
 
 ## Method
 
-Run `python3 -B scripts/model-scrub.py` from MD-Design. The [experiment](../scripts/model-scrub.py) uses a temporary 1 GiB sparse image and a range calculation through 8 TiB. All policies publish **three checkpoint copies**. Compare doubling both allocator levels, tripling only selectors above the leaves, and tripling all pages. Keep the same data set for each comparison. Include one publication to detach the snapshot and another to finish rotation. Exclude formatting and injected damage. The sparse fixture has the same four rotating banks as the [metadata experiment](metadata-redundancy.md).
+Run `python3 -B scripts/model-scrub.py` from Design. The [experiment](../scripts/model-scrub.py) uses a temporary 1 GiB sparse image and a range calculation through 8 TiB. All policies publish **three checkpoint copies**. Compare doubling both allocator levels, tripling only selectors above the leaves, and tripling all pages. Keep the same data set for each comparison. Include one publication to detach the snapshot and another to finish rotation. Exclude formatting and injected damage. The sparse fixture has the same four rotating banks as the [metadata experiment](metadata-redundancy.md).
 
 Count unique dirty leaf pages L, unique dirty upper pages U and publications C. Count each shared ancestor once per batch. The three page totals are 2L + 2U + 3C, 2L + 3U + 3C and 3L + 3U + 3C. These count 4 KiB writes that the filesystem sends to the block interface. Device firmware may merge writes, relocate other data or erase larger units. Only device measurements can establish actual NAND amplification or endurance.
 

@@ -1,6 +1,8 @@
-# MD-Design
+# Design
 
-Design documentation for [Mega-DOS](https://mega-dos.dev/). Browse the [specifications and architecture decisions](https://mega-dos.dev/design/) on the project website.
+<a id="md-design"></a>
+
+Read the [Mega-DOS specifications and architecture decisions](https://mega-dos.dev/design/) here or on the project website. To try the current system, [boot the monitor](https://mega-dos.dev/docs/quick-start/) and [measure the RAM it recovers](https://mega-dos.dev/docs/reclaimed-ram/).
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
@@ -15,7 +17,7 @@ Design documentation for [Mega-DOS](https://mega-dos.dev/). Browse the [specific
 | [4 · Full window system](docs/future-goals.md#stage-4--full-window-system) | Finish the GUI and windowing facilities. Plan desktop services. |
 | [5 · Basic desktop](docs/future-goals.md#stage-5--basic-desktop) | Assemble a usable desktop on the window system. |
 
-[Wayfinder](https://github.com/Mega-DOS/MD-Design/issues/1) ends at the Stage 1 handoff on the 128 MiB x86-64 reference machine. **Stages 2–5 are provisional.** Release trust, updates and recovery apply to the software a distribution ships, whether the user works at a prompt or in a desktop.
+[Wayfinder](https://github.com/Mega-DOS/Design/issues/1) ends at the Stage 1 handoff on the 128 MiB x86-64 reference machine. **Stages 2–5 are provisional.** Release trust, updates and recovery apply to the software a distribution ships, whether the user works at a prompt or in a desktop.
 
 ## Draft specifications
 
@@ -40,7 +42,7 @@ See the [current implementation review](docs/first-run-review.md#where-we-stand)
 | [13 · Kernel mechanisms and machine ports](docs/specs/13-kernel-and-ports.md) | Who owns a wakeup, a safe return to a process and the evidence from each UEFI boot? | [02 Reference machine](docs/specs/02-reference-machine.md) and [07 Microkernel and HAL](docs/specs/07-microkernel-and-hal.md) |
 | [14 · Architecture and effects](docs/specs/14-architecture-and-effects.md) | Why does a component depend on another one, and what can a call do? | [09 Native tools](docs/specs/09-native-tools.md) and [13 Kernel mechanisms and machine ports](docs/specs/13-kernel-and-ports.md) |
 
-The acceptance cases describe work to verify. Track design decisions in [MD-Design issues](https://github.com/Mega-DOS/MD-Design/issues) and implementation work in [MD-Core issues](https://github.com/Mega-DOS/MD-Core/issues). Link measured results back to the corresponding decision. Specification numbers identify documents independently of issue numbers.
+The acceptance cases describe work to verify. Track design decisions in [Design issues](https://github.com/Mega-DOS/Design/issues) and implementation work in [Core issues](https://github.com/Mega-DOS/Core/issues). Link measured results back to the corresponding decision. Specification numbers identify documents independently of issue numbers.
 
 ## Design research
 
@@ -107,7 +109,7 @@ OpenAI Codex co-authored the draft specifications, glossary, architecture decisi
 
 Original design documentation and artwork are licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). See [LICENSE.txt](LICENSE.txt).
 
-Suggested attribution: “Mega-DOS design materials by Mega-DOS contributors,” with a link to [this repository](https://github.com/Mega-DOS/MD-Design) and the license. Indicate changes when sharing adaptations.
+Suggested attribution: “Mega-DOS design materials by Mega-DOS contributors,” with a link to [this repository](https://github.com/Mega-DOS/Design) and the license. Indicate changes when sharing adaptations.
 
 Third-party materials retain their own licenses and attribution notices.
 

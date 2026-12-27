@@ -2,7 +2,7 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-**Stages 2–5 are provisional.** The [current map](https://github.com/Mega-DOS/MD-Design/issues/1) ends when [Stage 1](specs/02-reference-machine.md#from-the-bootstrap-system-to-stage-1) takes over development. Users may stay at a working text system. Measure each addition separately and preserve the protected prompt.
+**Stages 2–5 are provisional.** The [current map](https://github.com/Mega-DOS/Design/issues/1) ends when [Stage 1](specs/02-reference-machine.md#from-the-bootstrap-system-to-stage-1) takes over development. Users may stay at a working text system. Measure each addition separately and preserve the protected prompt.
 
 ## The fog
 
@@ -36,7 +36,7 @@ Use a distinct outer format identifier. Keep a working outer DOS stub on a unive
 These are directions for later distribution formats. The bootstrap still needs only [standalone commands and plain streams](specs/04-execution-abi.md#a2--object-files-static-libraries-and-program-units).
 
 - **`.EXE` runs directly.** Carry every application resource needed for standalone use inside the PE32+ image. In a universal executable each target's image must work on its own. A program may also offer to install itself. Leave open whether a trailing ZIP could supply extra assets solely for building out the installed application folder. A standalone launch must work without that archive.
-- **`.MDI` installs an application.** A Mega-DOS Installer is a ZIP package. It can contain several executables, libraries, translations, external GUI assets and other application resources. The [Installer Service](https://github.com/Mega-DOS/MD-Design/issues/30) handles it. Browsing the archive grants no permission to install or run its contents.
+- **`.MDI` installs an application.** A Mega-DOS Installer is a ZIP package. It can contain several executables, libraries, translations, external GUI assets and other application resources. The [Installer Service](https://github.com/Mega-DOS/Design/issues/30) handles it. Browsing the archive grants no permission to install or run its contents.
 
 Carry the portable designation in the serialized artifact so a byte copy across filesystems preserves it. A native property can expose that designation. Leave the exact encoding open.
 
@@ -46,7 +46,7 @@ Carry the portable designation in the serialized artifact so a byte copy across 
 
 **Choose the local contents once.** Follow the manifest’s dependencies. Omit only components declared independently removable, such as other host implementations, unused translations or a GUI on a text system. An x86-64 development installation can omit the ARM64 host compiler while retaining the ARM64 code generator, headers and libraries required to build for that target.
 
-**Allow a one-way installation.** A 4 GiB installer might produce a 200 MiB native application. The installation need only retain the selected components and the evidence required for their use. The owner controls how long to keep the separate installer. Copying the installed application carries its current contents and offers no reconstruction of missing variants. The [Installer Service review](https://github.com/Mega-DOS/MD-Design/issues/30) covers lifecycle and removal.
+**Allow a one-way installation.** A 4 GiB installer might produce a 200 MiB native application. The installation need only retain the selected components and the evidence required for their use. The owner controls how long to keep the separate installer. Copying the installed application carries its current contents and offers no reconstruction of missing variants. The [Installer Service review](https://github.com/Mega-DOS/Design/issues/30) covers lifecycle and removal.
 
 Apply the following rules in order. The destination determines where installation can optimize. The source remains intact throughout.
 
@@ -88,17 +88,17 @@ Bring the first desktop services together into a usable environment. The example
 
 These questions retain their original cases for a future design effort. None is a condition for bootstrapping.
 
-- [Large-volume allocation](https://github.com/Mega-DOS/MD-Design/issues/27) covers compact ownership and fragmentation at scale. Keep the working disk bounded and recoverable in the meantime.
-- [Personal session replacement](https://github.com/Mega-DOS/MD-Design/issues/28) covers logoff, cleanup and changing users. Stage 1 defines the authority boundaries.
-- [Startup history and restoration](https://github.com/Mega-DOS/MD-Design/issues/29) covers retention and coordinated recovery across histories.
-- [Installer Service and application lifecycle](https://github.com/Mega-DOS/MD-Design/issues/30) covers shared components and complete removal. Stage 1 needs only its own image-building tools.
+- [Large-volume allocation](https://github.com/Mega-DOS/Design/issues/27) covers compact ownership and fragmentation at scale. Keep the working disk bounded and recoverable in the meantime.
+- [Personal session replacement](https://github.com/Mega-DOS/Design/issues/28) covers logoff, cleanup and changing users. Stage 1 defines the authority boundaries.
+- [Startup history and restoration](https://github.com/Mega-DOS/Design/issues/29) covers retention and coordinated recovery across histories.
+- [Installer Service and application lifecycle](https://github.com/Mega-DOS/Design/issues/30) covers shared components and complete removal. Stage 1 needs only its own image-building tools.
 
 ## From the text workstation to the desktop
 
-- **Assemble the system.** Use the [Installer Service](https://github.com/Mega-DOS/MD-Design/issues/30) to add the graphical environment and its dependencies. Keep personal software, machine installations and distribution servicing under their own authority. Measure the extra memory, storage and startup cost over the working text system. The desktop budget remains open.
+- **Assemble the system.** Use the [Installer Service](https://github.com/Mega-DOS/Design/issues/30) to add the graphical environment and its dependencies. Keep personal software, machine installations and distribution servicing under their own authority. Measure the extra memory, storage and startup cost over the working text system. The desktop budget remains open.
 - **Make it useful.** Open a document, edit and save it, switch between the editor and a running build and inspect that job from a graphical tool. Use the same grants, inspection results and durable saves as DOS. A file browser can later use [projected properties and virtual streams](specs/08-disk-and-recovery.md#d4--projecting-properties-from-typed-streams) for previews and archive browsing.
 - **Protect the way back.** Stop the desktop during a build. Verify that the protected interpreter remains reachable and can inspect or cancel the job with the appropriate grant. A desktop failure alone cannot invalidate an otherwise working installation.
-- **Keep personal choices portable.** Explore desktop preferences, application registrations and document handlers alongside [personal sessions](https://github.com/Mega-DOS/MD-Design/issues/28) and [history and restore](https://github.com/Mega-DOS/MD-Design/issues/29). Preserve machine authority when `USER:` moves.
+- **Keep personal choices portable.** Explore desktop preferences, application registrations and document handlers alongside [personal sessions](https://github.com/Mega-DOS/Design/issues/28) and [history and restore](https://github.com/Mega-DOS/Design/issues/29). Preserve machine authority when `USER:` moves.
 
 Consumer release qualification is separate. A text-only release still needs the [update and recovery guarantees](specs/05-boot-policy.md) and [owner control](adr/0005-owner-control-of-installed-software.md).
 

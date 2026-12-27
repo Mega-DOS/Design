@@ -2,7 +2,7 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-[Wayfinder #11](https://github.com/Mega-DOS/MD-Design/issues/11) · 24 December 2026 · [ADR 0007](../docs/adr/0007-hardware-enforced-grants.md) adopts the privilege split and direct hardware access under grants. The specific mechanisms below are candidates for implementation. Section numbers refer to [Intel’s Software Developer’s Manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) (SDM), revision 093.
+[Wayfinder #11](https://github.com/Mega-DOS/Design/issues/11) · 24 December 2026 · [ADR 0007](../docs/adr/0007-hardware-enforced-grants.md) adopts the privilege split and direct hardware access under grants. The specific mechanisms below are candidates for implementation. Section numbers refer to [Intel’s Software Developer’s Manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html) (SDM), revision 093.
 
 **Use ring 0 for the HAL and microkernel. Run every driver, Executive service and application in ring 3, each in its own process.** Keep grants, message delivery and revocation common to x86-64 and a later AArch64 port. Keep the choice of entry instruction, register assignments, page tables and interrupt controllers behind [04 A6](../docs/specs/04-execution-abi.md#calling-a-service) and [07 K1](../docs/specs/07-microkernel-and-hal.md#k1--what-stays-in-the-kernel).
 

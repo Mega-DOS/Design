@@ -6,7 +6,7 @@
 
 ## Comparing the same deletion
 
-Run these [#7](https://github.com/Mega-DOS/MD-Design/issues/7) host experiments from MD-Design. Use Python 3, a C11 compiler named `cc` and a temporary directory that supports 16 TiB sparse files.
+Run these [#7](https://github.com/Mega-DOS/Design/issues/7) host experiments from Design. Use Python 3, a C11 compiler named `cc` and a temporary directory that supports 16 TiB sparse files.
 
 ```sh
 python3 -B scripts/model-depth.py

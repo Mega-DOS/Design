@@ -2,9 +2,9 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-Host experiments for [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) separate the data model, argument registers and choice of archive member. They inform [ADR 0014](../docs/adr/0014-native-abi.md) and the [binary profile](../docs/specs/04-execution-abi.md#a2--object-files-static-libraries-and-program-units). No program ran in a guest.
+Host experiments for [Wayfinder #23](https://github.com/Mega-DOS/Design/issues/23) separate the data model, argument registers and choice of archive member. They inform [ADR 0014](../docs/adr/0014-native-abi.md) and the [binary profile](../docs/specs/04-execution-abi.md#a2--object-files-static-libraries-and-program-units). No program ran in a guest.
 
-Run [the script](../scripts/probe-abi.sh) from MD-Design on macOS with Xcode. The recorded run used arm64 macOS, Apple Clang 21.0.0 (`clang-2100.5.3.3`), Apple LLVM 21 tools and Zig 0.14.1 with LLD 19.1.7. It uses the sibling MD-Core checkout’s Zig by default. Set `ZIG` to override the path. Inspect the disassembly and archive maps in the output. The script prints the temporary directory containing the fixtures.
+Run [the script](../scripts/probe-abi.sh) from Design on macOS with Xcode. The recorded run used arm64 macOS, Apple Clang 21.0.0 (`clang-2100.5.3.3`), Apple LLVM 21 tools and Zig 0.14.1 with LLD 19.1.7. It uses the sibling Core checkout’s Zig by default. Set `ZIG` to override the path. Inspect the disassembly and archive maps in the output. The script prints the temporary directory containing the fixtures.
 
 ```sh
 bash scripts/probe-abi.sh
@@ -12,7 +12,7 @@ bash scripts/probe-abi.sh
 
 ## One message with five arguments
 
-Compile [`read_chunk`](../scripts/probe-readable.m) to LP64 LLVM IR with ARC, `-O2` and no red zone. Give the wrapper, call and external declaration the same explicit LLVM convention, either `win64cc` or `x86_64_sysvcc`. Emit AMD64 COFF for each. Repeat with `-fno-optimize-sibling-calls` as in the [Stage 0 flags](https://github.com/Mega-DOS/MD-Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/tools/build/ports.py#L25-L33).
+Compile [`read_chunk`](../scripts/probe-readable.m) to LP64 LLVM IR with ARC, `-O2` and no red zone. Give the wrapper, call and external declaration the same explicit LLVM convention, either `win64cc` or `x86_64_sysvcc`. Emit AMD64 COFF for each. Repeat with `-fno-optimize-sibling-calls` as in the [Stage 0 flags](https://github.com/Mega-DOS/Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/tools/build/ports.py#L25-L33).
 
 | Calls | Sibling calls | Wrapper `.text` | Stack adjustment by wrapper | Final dispatch |
 | --- | --- | ---: | ---: | --- |
@@ -33,7 +33,7 @@ In both orders `llvm-nm --print-armap` put the ARM64 definition in the ordinary 
 
 ## Two indexes and one ambiguous symbol
 
-Run `python3 -B scripts/probe-archive-indexes.py` from MD-Design with the tools above. [The fixture](../scripts/probe-archive-indexes.py) builds two AMD64 COFF objects. Each defines `sum`. One returns 1 and the other 2. A third object calls `sum`. Construct the ordinary archives with Zig’s `ar`, then construct two archives by hand. Inspect the directory with Apple LLVM 21 `llvm-nm --print-armap` and inspect LLD 19.1.7’s linked output with `llvm-objdump -d`.
+Run `python3 -B scripts/probe-archive-indexes.py` from Design with the tools above. [The fixture](../scripts/probe-archive-indexes.py) builds two AMD64 COFF objects. Each defines `sum`. One returns 1 and the other 2. A third object calls `sum`. Construct the ordinary archives with Zig’s `ar`, then construct two archives by hand. Inspect the directory with Apple LLVM 21 `llvm-nm --print-armap` and inspect LLD 19.1.7’s linked output with `llvm-objdump -d`.
 
 | Archive | Providers shown for `sum` | Linked return constant |
 | --- | --- | --- |

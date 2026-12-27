@@ -2,11 +2,11 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-[Issue #8](https://github.com/Mega-DOS/MD-Design/issues/8) asks when an older generation can look current. The [two-copy test](reclamation.md#combined-damage-at-ring-reuse) lost acknowledged writes after two faults. Three durable copies prevented those rewinds under the same fault types, provided the reader considered the newest valid generation even when only one copy remained.
+[Issue #8](https://github.com/Mega-DOS/Design/issues/8) asks when an older generation can look current. The [two-copy test](reclamation.md#combined-damage-at-ring-reuse) lost acknowledged writes after two faults. Three durable copies prevented those rewinds under the same fault types, provided the reader considered the newest valid generation even when only one copy remained.
 
 ## Reproduce
 
-Run from MD-Design with Python 3 on a filesystem supporting sparse files.
+Run from Design with Python 3 on a filesystem supporting sparse files.
 
 ```sh
 python3 -B scripts/model-triples.py

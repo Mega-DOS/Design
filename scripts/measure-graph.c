@@ -1,4 +1,4 @@
-/* Host experiment for MD-Design #21. Co-authored by Mega-DOS contributors
+/* Host experiment for Design #21. Co-authored by Mega-DOS contributors
  * and OpenAI Codex. MIT, see LICENSE. Run probe-graph.py for the linked case.
  * Only the proof workspace is capped. No production object format is implied.
  */

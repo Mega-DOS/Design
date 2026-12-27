@@ -23,7 +23,7 @@ The sparse runs exercise the actual header, allocator selector, live reference-c
 
 ## Fixed space and write traffic
 
-For C copies reserve 16 checkpoint slots, C VPBs and four banks of C copies per allocator page. Use the [existing range model](reclamation.md#16-tib-scale-and-generation-loss) with 532 allocator pages on the small image and 8,655,509 on the large one. The latter includes selectors. This assumes full provisioning and does not incorporate [#27](https://github.com/Mega-DOS/MD-Design/issues/27).
+For C copies reserve 16 checkpoint slots, C VPBs and four banks of C copies per allocator page. Use the [existing range model](reclamation.md#16-tib-scale-and-generation-loss) with 532 allocator pages on the small image and 8,655,509 on the large one. The latter includes selectors. This assumes full provisioning and does not incorporate [#27](https://github.com/Mega-DOS/Design/issues/27).
 
 | Image size | Two copies | Three copies | Extra | Extra percentage points |
 |---|---:|---:|---:|---:|

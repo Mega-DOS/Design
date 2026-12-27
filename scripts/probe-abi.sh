@@ -5,7 +5,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 readable="$PWD/scripts/probe-readable.m"
-zig="${ZIG:-../MD-Core/.build/tools/ziglang/zig}"
+zig="${ZIG:-../Core/.build/tools/ziglang/zig}"
 if ! zig=$(command -v "$zig"); then
     echo "Set ZIG to the Zig executable (tested with 0.14.1)." >&2
     exit 1

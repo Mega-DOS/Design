@@ -1,4 +1,4 @@
-// scripts/probe-uefi/reclaim.inc | Temporary instrumentation for MD-Core d3f615d.
+// scripts/probe-uefi/reclaim.inc | Temporary instrumentation for Core d3f615d.
 // QEMU Q35 only. See research/uefi-reclamation.md. No allocator changes.
 // Co-authored by Mega-DOS contributors and OpenAI Codex.
 

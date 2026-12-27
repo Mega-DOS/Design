@@ -8,7 +8,7 @@ A process is waiting for a pipe. Its last writer exits just as a deadline expire
 
 ## Where behavior belongs
 
-**Q99–Q104.** Start with the lowest layer that actually needs to understand the behavior. These are responsibilities. Several can share a protection level. [MD-Core #23](https://github.com/Mega-DOS/MD-Core/issues/23) and [#24](https://github.com/Mega-DOS/MD-Core/issues/24) track the source map and its coverage check.
+**Q99–Q104.** Start with the lowest layer that actually needs to understand the behavior. These are responsibilities. Several can share a protection level. [Core #23](https://github.com/Mega-DOS/Core/issues/23) and [#24](https://github.com/Mega-DOS/Core/issues/24) track the source map and its coverage check.
 
 | Layer | Fundamental ingredients | Example |
 | --- | --- | --- |
@@ -80,4 +80,4 @@ Apply [architecture-aware development](14-architecture-and-effects.md#describing
 
 Build common sources as real objects for both architectures. Check machine types and both build orders. Record emulator, CPU, firmware, compiler, images, RAM, commands and serial evidence separately. A firmware banner, a host-generated message or an x86 image with a new label cannot satisfy the Arm test. Fail the combined check for either missing guest, an incorrect image, absent marker or unexpected exit.
 
-[MD-Core #25](https://github.com/Mega-DOS/MD-Core/issues/25) and [#26](https://github.com/Mega-DOS/MD-Core/issues/26) start the build checks and target split. [#27](https://github.com/Mega-DOS/MD-Core/issues/27) and [#28](https://github.com/Mega-DOS/MD-Core/issues/28) separate execution from presentation. [#29](https://github.com/Mega-DOS/MD-Core/issues/29) exercises unprivileged support. [#30](https://github.com/Mega-DOS/MD-Core/issues/30) and [#31](https://github.com/Mega-DOS/MD-Core/issues/31) cover memory and Arm entry. [#32](https://github.com/Mega-DOS/MD-Core/issues/32) joins the checks. These are acceptance targets. Arm user programs, interrupt delivery, independent storage, SMMU isolation, an interactive prompt and physical hardware remain unproved by this milestone. None gates Stage 0 self-hosting on Q35.
+[Core #25](https://github.com/Mega-DOS/Core/issues/25) and [#26](https://github.com/Mega-DOS/Core/issues/26) start the build checks and target split. [#27](https://github.com/Mega-DOS/Core/issues/27) and [#28](https://github.com/Mega-DOS/Core/issues/28) separate execution from presentation. [#29](https://github.com/Mega-DOS/Core/issues/29) exercises unprivileged support. [#30](https://github.com/Mega-DOS/Core/issues/30) and [#31](https://github.com/Mega-DOS/Core/issues/31) cover memory and Arm entry. [#32](https://github.com/Mega-DOS/Core/issues/32) joins the checks. These are acceptance targets. Arm user programs, interrupt delivery, independent storage, SMMU isolation, an interactive prompt and physical hardware remain unproved by this milestone. None gates Stage 0 self-hosting on Q35.

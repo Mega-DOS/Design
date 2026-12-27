@@ -91,7 +91,7 @@ Neither trial establishes [P1](../docs/specs/02-reference-machine.md#p1--two-wor
 
 ## Reproduction on arm64 macOS
 
-Run from the MD-Design root with Python 3.9 or later and Apple’s command-line developer tools. The optional `--rebuild` step runs newly compiled TinyCC binaries in a temporary directory. Nothing is installed. The pinned revision can be inspected locally if the upstream web viewer is unavailable.
+Run from the Design root with Python 3.9 or later and Apple’s command-line developer tools. The optional `--rebuild` step runs newly compiled TinyCC binaries in a temporary directory. Nothing is installed. The pinned revision can be inspected locally if the upstream web viewer is unavailable.
 
 ```sh
 work=$(mktemp -d)

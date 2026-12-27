@@ -4,7 +4,7 @@
 
 **Draft for review · Q90–Q115.** Applies [ADR 0015](../adr/0015-architecture-aware-development.md) and [ADR 0016](../adr/0016-effect-system.md) to [06 Base languages](06-base-languages.md) and [09 Native tools](09-native-tools.md). The commands, declaration spelling and diagnostics below illustrate a proposed interface.
 
-A developer wants to replace the temporary stream adapter. Would that remove the microkernel’s dependency on the Monitor? The answer for the Q35 build at [MD-Core d3f615d](https://github.com/Mega-DOS/MD-Core/tree/d3f615db45204d9ce532de24ea6b294a55e331d7) is **no**. Startup still calls the Monitor even if Process no longer needs its streams.
+A developer wants to replace the temporary stream adapter. Would that remove the microkernel’s dependency on the Monitor? The answer for the Q35 build at [Core d3f615d](https://github.com/Mega-DOS/Core/tree/d3f615db45204d9ce532de24ea6b294a55e331d7) is **no**. Startup still calls the Monitor even if Process no longer needs its streams.
 
 ```text
 > why microkernel depends monitor
@@ -20,7 +20,7 @@ Startup enters the Monitor
   permitted by tools/build/linkage.py line 94
 ```
 
-Compare the [two Process calls](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/microkernel/process.c#L104-L122), [startup call](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/microkernel/start.c#L40) and [permitted references](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/tools/build/linkage.py#L84-L94). The example reconstructs a report from source. A link map and a trace would establish different facts.
+Compare the [two Process calls](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/microkernel/process.c#L104-L122), [startup call](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/microkernel/start.c#L40) and [permitted references](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/tools/build/linkage.py#L84-L94). The example reconstructs a report from source. A link map and a trace would establish different facts.
 
 ## Describing a project
 
@@ -50,7 +50,7 @@ This fragment shows two imports, a proposed explanation and a retirement conditi
 - **Reachable behavior.** A direct dependency rule can allow the preceding call while forbidding common code to name the CPU implementation. A transitive assertion such as `never allocates` reaches through every permitted synchronous call. Check it even when every individual dependency is allowed.
 - **Cycles.** Prohibit circular component dependencies by default. Declare necessary reciprocal interfaces deliberately. Prefer separating a shared contract and identifying callbacks explicitly. Two components may call each other at different times without a recursive execution path. No declaration waives the [C6 prohibition on cycles](06-base-languages.md#c6--recursion-and-assembly) in a restricted build.
 
-For example, the [Q35 controller code](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/board/q35/dma/vtd.c#L31-L58) calls both an inline `cpu_pause` and an external `cpu_flush_lines`. A link-only report can miss the first. Access to a [header containing both pause and interrupt control](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/include/private/cpu/x86_64/cpu.h#L47-L54) must not automatically authorize every operation it declares.
+For example, the [Q35 controller code](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/board/q35/dma/vtd.c#L31-L58) calls both an inline `cpu_pause` and an external `cpu_flush_lines`. A link-only report can miss the first. Access to a [header containing both pause and interrupt control](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/include/private/cpu/x86_64/cpu.h#L47-L54) must not automatically authorize every operation it declares.
 
 ## Checking effects
 
@@ -94,9 +94,9 @@ Include every possible synchronous callback and re-entry. A notification covers 
 
 A declared, verified terminal transfer can lead to panic, halt, reset or the monitor’s [destructive `go`](07-microkernel-and-hal.md#placing-and-starting-a-replacement). Check the outgoing path through the transfer itself. Check an in-system destination against its own requirements. The operator owns raw code after `go`. A returning failure handler or an unknown jump cannot end the caller’s obligations. Continue to account for any overlapping live stack frames under [09 N3](09-native-tools.md#required-stack-bounds).
 
-**Two useful distinctions.** Reserving a slot and pages in [`buffer_create`](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/monitor/buffers/buffers.c#L107-L137) counts as allocation even though the pool already exists. [`buffer_append`](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/monitor/buffers/buffers.c#L253-L263) uses capacity the writer owns. A requirement to recover even if allocation fails is weaker than a ban on attempting allocation.
+**Two useful distinctions.** Reserving a slot and pages in [`buffer_create`](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/monitor/buffers/buffers.c#L107-L137) counts as allocation even though the pool already exists. [`buffer_append`](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/monitor/buffers/buffers.c#L253-L263) uses capacity the writer owns. A requirement to recover even if allocation fails is weaker than a ban on attempting allocation.
 
-On Q35, [interrupt route verification](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/board/q35/interrupt/apic.c#L86-L115) can enter [`stop`](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/board/q35/console/serial.c#L41-L60) on failure. Its [UART output](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/include/private/q35/uart_io.h#L97-L118) can poll up to a million times **per byte**. Proving that a path never suspends establishes neither a limit on polling nor a bound on total latency. Keep timing and progress claims separate. These examples identify source paths. The current build has no general effect checker.
+On Q35, [interrupt route verification](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/board/q35/interrupt/apic.c#L86-L115) can enter [`stop`](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/board/q35/console/serial.c#L41-L60) on failure. Its [UART output](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/include/private/q35/uart_io.h#L97-L118) can poll up to a million times **per byte**. Proving that a path never suspends establishes neither a limit on polling nor a bound on total latency. Keep timing and progress claims separate. These examples identify source paths. The current build has no general effect checker.
 
 ## Explaining a build
 

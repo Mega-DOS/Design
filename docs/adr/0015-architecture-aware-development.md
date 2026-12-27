@@ -6,7 +6,7 @@
 
 ## Why check more than the include path?
 
-The Stage 0 microkernel can append a byte to a stream the Monitor has reserved. It cannot discard the underlying buffer. A hand-written `extern` can make the forbidden operation visible to C. Conversely, an inline operation can disappear before a linker sees a symbol. [MD-Core’s link test](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/test/host/test_linkage.py#L74-L85) exercises the first case. We need evidence from more than one stage.
+The Stage 0 microkernel can append a byte to a stream the Monitor has reserved. It cannot discard the underlying buffer. A hand-written `extern` can make the forbidden operation visible to C. Conversely, an inline operation can disappear before a linker sees a symbol. [Core’s link test](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/test/host/test_linkage.py#L74-L85) exercises the first case. We need evidence from more than one stage.
 
 ## What belongs in the project?
 

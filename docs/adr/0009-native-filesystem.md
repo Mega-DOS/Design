@@ -8,4 +8,4 @@ Share the native object, tree, revision, transaction and ownership algorithms. A
 
 This gives the tools useful file operations before writable storage and lets us exercise the common code early. It costs us an explicit distinction between publication and durability at every client that cares about survival across reset. A RAM-backed block device remains useful for exercising disk formats separately.
 
-**Scope.** The [first persistent workspace](https://github.com/Mega-DOS/MD-Design/issues/34) can still use a temporary format. Stage 0 needs a small subset of this engine. The [longer-term dataset design](../specs/11-datasets.md#the-fog) sets no bootstrap gate.
+**Scope.** The [first persistent workspace](https://github.com/Mega-DOS/Design/issues/34) can still use a temporary format. Stage 0 needs a small subset of this engine. The [longer-term dataset design](../specs/11-datasets.md#the-fog) sets no bootstrap gate.

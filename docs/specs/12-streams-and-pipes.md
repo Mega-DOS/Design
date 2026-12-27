@@ -106,4 +106,4 @@ When the final reader goes away, wake writers with broken pipe and the accepted 
 
 **Build test.** Run a compiler against a queue smaller than its write. Let the assembler consume a valid prefix and exit. Verify the writer wakes. Repeat with a duplicate writer held by the launcher, then release it. Finally let the assembler see EOF and succeed just before the compiler reports failure. Report every stage’s outcome. Preserve the last good executable until all required stages and transfers succeed and the publication owner commits. Treat intentional early consumption according to the pipeline’s stated success policy. EOF alone proves no such thing.
 
-[Wayfinder #33](https://github.com/Mega-DOS/MD-Design/issues/33) retains the launch, unwind and worker-progress tests that depend on [#15](https://github.com/Mega-DOS/MD-Design/issues/15). The byte contract can be exercised now with memory and file redirection.
+[Wayfinder #33](https://github.com/Mega-DOS/Design/issues/33) retains the launch, unwind and worker-progress tests that depend on [#15](https://github.com/Mega-DOS/Design/issues/15). The byte contract can be exercised now with memory and file redirection.

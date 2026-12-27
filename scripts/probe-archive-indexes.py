@@ -1,7 +1,7 @@
 """Inspect two COFF indexes and LLD's choice between duplicate providers.
 
 Co-authored by Mega-DOS contributors and OpenAI Codex. MIT, see LICENSE.
-Run with Python 3 from MD-Design on the host. No generated image is executed.
+Run with Python 3 from Design on the host. No generated image is executed.
 """
 
 import os
@@ -34,7 +34,7 @@ def archive(objects, order):
 
 
 def main():
-    zig = shutil.which(os.getenv("ZIG", "../MD-Core/.build/tools/ziglang/zig"))
+    zig = shutil.which(os.getenv("ZIG", "../Core/.build/tools/ziglang/zig"))
     if not zig:
         raise SystemExit("Set ZIG to the Zig executable")
     zig = str(Path(zig).absolute())

@@ -59,7 +59,7 @@ The [host experiment](../scripts/measure-identifiers.c) allocates 100,000 local 
 
 That is roughly 0.18 microseconds of additional work per object when every object receives a UUID. This measures one generator, counter increments, selection and memory stores. It excludes filesystem I/O, range reservation, contention and index maintenance. It cannot tell us whether UUID generation would dominate file creation on the reference machine. [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562.html#section-6.2) also describes approaches to batch generation.
 
-To reproduce on macOS, run from MD-Design. Each line of output describes one timed batch.
+To reproduce on macOS, run from Design. Each line of output describes one timed batch.
 
 ```sh
 work=$(mktemp -d)
@@ -104,10 +104,10 @@ The 389 files contain 2,785,688 bytes. Excluding the shared tooling under each t
 
 ## Reproducing the comparison
 
-Run from MD-Design with local checkouts of the three repositories. Adjust paths as needed.
+Run from Design with local checkouts of the three repositories. Adjust paths as needed.
 
 ```sh
-python3 scripts/model-storage.py ../MD-Core@1b11a2a .@d08fabb ../../Sites/MD-Web@8e034e7
+python3 scripts/model-storage.py ../Core@1b11a2a .@d08fabb ../Website@8e034e7
 ```
 
 For the next comparison, collect a native source tree, compiler outputs, configuration records and real property lengths. Replay directory listings, edits across the inline cutoff and snapshot deletion during a build. Count page reads, rewritten and retained pages, peak resident bytes and time to reopen a saved file. Compare the same operations with identical cold and warm caches.

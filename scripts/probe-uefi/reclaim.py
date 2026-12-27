@@ -106,7 +106,7 @@ if __name__ == '__main__':
     if not __debug__:
         raise SystemExit('Run without -O to enable checks')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--core', type=Path, default=Path('../MD-Core'))
+    parser.add_argument('--core', type=Path, default=Path('../Core'))
     parser.add_argument('--alternate', type=Path,
                         default=Path('/Applications/UTM.app/Contents/Resources/qemu'))
     args = parser.parse_args()

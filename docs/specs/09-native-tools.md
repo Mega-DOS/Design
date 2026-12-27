@@ -33,7 +33,7 @@ Develop the C compiler, assembler and linker one component at a time. For an ear
 
 **Tool handoff.** Use [independent completion results](12-streams-and-pipes.md#independent-results). Request raw transfers for binary objects. Run tools sequentially with named intermediates until [live pipes](12-streams-and-pipes.md#live-pipes) are available. With either method, collect every required result before replacing the working program.
 
-**First compilation.** At the monitor, use [`run CC SOURCE ASSEMBLY DIAGNOSTICS`](https://github.com/Mega-DOS/MD-Core/issues/65). Run one ordinary process with one thread. Keep timer preemption and BREAK available. Give it one self-contained C translation unit, an empty assembly destination and a distinct log. Pass zero arguments and use the [existing counted transfers](https://github.com/Mega-DOS/MD-Core/blob/1bdb9b295da1f723f4d9d3c737582304a9e7a7de/monitor/docs/program.md#counted-raw-transfers). Measure transfer costs before extending that interface.
+**First compilation.** At the monitor, use [`run CC SOURCE ASSEMBLY DIAGNOSTICS`](https://github.com/Mega-DOS/Core/issues/65). Run one ordinary process with one thread. Keep timer preemption and BREAK available. Give it one self-contained C translation unit, an empty assembly destination and a distinct log. Pass zero arguments and use the [existing counted transfers](https://github.com/Mega-DOS/Core/blob/1bdb9b295da1f723f4d9d3c737582304a9e7a7de/monitor/docs/program.md#counted-raw-transfers). Measure transfer costs before extending that interface.
 
 Reserve the resident image and [guarded stack](04-execution-abi.md#stack-allocation-and-guard-pages) before entry. The compiler manages a fixed arena in its own zero-filled writable storage. This first run needs no allocation trap, file service or concurrent launch. Keep the [monitor buffers](07-microkernel-and-hal.md#running-tools-from-memory) charged separately. When the compiler needs to look up an include by name, provide the [RAM workspace](11-datasets.md#the-first-ram-workspace) with an explicit directory grant.
 
@@ -43,13 +43,13 @@ Reserve the resident image and [guarded stack](04-execution-abi.md#stack-allocat
 
 **Who drives the build?** The operator can follow local instructions and launch each tool in sequence through the machine monitor. A shell, script interpreter and build driver can wait. Link individual objects directly when possible. If the build depends on a driver, librarian, generator or separate checker, include it in the native replacement and the clean repeat.
 
-**Where the platform ends.** The [Stage 0 platform](02-reference-machine.md#stage-0--self-hosting-tools) may remain cross-built for generic boot, launch, storage and I/O. Record the running components and preserve their required checks. Apply the [#20](https://github.com/Mega-DOS/MD-Design/issues/20) boundary by function. A service may store the compiler's assembly bytes. If it generates those bytes, the build depends on a compiler in that service. Reproduce that transformation locally and withhold the original implementation for the repeat.
+**Where the platform ends.** The [Stage 0 platform](02-reference-machine.md#stage-0--self-hosting-tools) may remain cross-built for generic boot, launch, storage and I/O. Record the running components and preserve their required checks. Apply the [#20](https://github.com/Mega-DOS/Design/issues/20) boundary by function. A service may store the compiler's assembly bytes. If it generates those bytes, the build depends on a compiler in that service. Reproduce that transformation locally and withhold the original implementation for the repeat.
 
 Count all support linked into a tool, including entry and exit stubs, stream clients, native C facilities and compiler-generated calls to runtime helpers. Rebuild these from source even when the platform contains a separate copy. Keep original headers among the inputs. Regenerate required derived headers and tables with the replacement tools.
 
 ## Building the first workstation
 
-**[Prove the connection once](https://github.com/Mega-DOS/MD-Design/issues/41).** Start with the successful Stage 0 replacements, the running bootstrap system, local sources and build instructions. From here through the first working Stage 1 boot, every required transformation must run on Mega-DOS. Day-to-day development can continue on the host for as long as that is more productive.
+**[Prove the connection once](https://github.com/Mega-DOS/Design/issues/41).** Start with the successful Stage 0 replacements, the running bootstrap system, local sources and build instructions. From here through the first working Stage 1 boot, every required transformation must run on Mega-DOS. Day-to-day development can continue on the host for as long as that is more productive.
 
 1. Inventory the inputs and actual programs used at every step. Build any necessary intermediate tools, runtime support, libraries, generators and checkers before relying on them. Add language support before compiling sources that require it. Avoid a circular dependency on a tool available only in the finished workstation.
 2. Provide a small line editor in the spirit of EDLIN. The operator must be able to list, change and save source lines locally. The first toolchain self-build can precede the editor. The full-screen editor belongs to Stage 1.
@@ -134,11 +134,11 @@ Allow bounded repeated scans and charged scratch storage. For example, walk the 
 
 Require byte-identical output for the same inputs, toolchain and configuration, including builds on another host or date. Permuting direct objects or libraries must leave the executable identical. Use canonical placement, stable ordering and zero timestamps by default. Keep host paths and incidental machine identity out of the result. Store provenance separately. Require explicit placement instructions for a layout constraint. Do not use command-line order as a layout instruction.
 
-Keep weak definitions, COMDAT, import libraries and finer-grained dead-code removal outside the first subset. [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) still needs interoperable fixtures, including canonical layout details, the concrete workspace bound, the remaining identity assignments and the EFI output checks.
+Keep weak definitions, COMDAT, import libraries and finer-grained dead-code removal outside the first subset. [Wayfinder #23](https://github.com/Mega-DOS/Design/issues/23) still needs interoperable fixtures, including canonical layout details, the concrete workspace bound, the remaining identity assignments and the EFI output checks.
 
 ### Adding a language feature
 
-**[Wayfinder #35](https://github.com/Mega-DOS/MD-Design/issues/35).** Install support before depending on it. Keep the last working tools and the sources they can translate together until the replacements pass. Record which compiler, headers, helpers and generated files each step actually used.
+**[Wayfinder #35](https://github.com/Mega-DOS/Design/issues/35).** Install support before depending on it. Keep the last working tools and the sources they can translate together until the replacements pass. Record which compiler, headers, helpers and generated files each step actually used.
 
 | Step | Example with a fixed underlying enum type |
 | --- | --- |

@@ -57,9 +57,9 @@ The longest path has 16 nested calls. Each adds eight saved bytes and eight retu
 
 **Depth and failure.** A separate chain kept all 206,438 traversal slots active. Its calculated guest stack of 3,303,000 bytes exceeded a 16 KiB budget. Other runs rejected a cycle, missing target, unknown effect and arithmetic overflow. The model handles acyclic same-stack calls. It does not prove target-set completeness, cross-stack re-entry, interrupt nesting, terminal handoff, evidence provenance or propagation through legal recursive user programs. [06 C6](../docs/specs/06-base-languages.md#c6--recursion-and-assembly) and [14](../docs/specs/14-architecture-and-effects.md#checking-effects) define the wider requirements.
 
-**Real source comparison.** Instrumenting the [MD-Core build at d3f615d](https://github.com/Mega-DOS/MD-Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/tools/build/build.py#L73-L117) reproduced the Q35 EFI image from the [reference run](https://github.com/Mega-DOS/MD-Core/issues/57#issuecomment-8112508799). Count repeated direct sites before the existing checker merges caller–target pairs. Include its four manual EFI assembly edges. The driver is linked separately. The last column applies the proposed layout to the counts, without measuring the existing Python checker's memory.
+**Real source comparison.** Instrumenting the [Core build at d3f615d](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/tools/build/build.py#L73-L117) reproduced the Q35 EFI image from the [reference run](https://github.com/Mega-DOS/Core/issues/57#issuecomment-8112508799). Count repeated direct sites before the existing checker merges caller–target pairs. Include its four manual EFI assembly edges. The driver is linked separately. The last column applies the proposed layout to the counts, without measuring the existing Python checker's memory.
 
-| MD-Core graph | Routine names | Distinct pairs | Sites | Modeled bytes with buffers |
+| Core graph | Routine names | Distinct pairs | Sites | Modeled bytes with buffers |
 | --- | ---: | ---: | ---: | ---: |
 | EFI before optimization | 379 | 816 | 1,475 | 310,000 |
 | EFI final | 234 | 472 | 843 | 290,608 |
@@ -70,11 +70,11 @@ These counts follow the existing name-based checker. Reconcile local symbols per
 
 ## Reproduce
 
-Run the [host probe](../scripts/probe-graph.py) with Python 3, a C23 host compiler, Clang and `lld-link` or Zig. The command uses a private temporary directory. The optional second run also needs a prepared sibling MD-Core checkout with its Q35 build directory. It suppresses publication of the rebuilt monitor.
+Run the [host probe](../scripts/probe-graph.py) with Python 3, a C23 host compiler, Clang and `lld-link` or Zig. The command uses a private temporary directory. The optional second run also needs a prepared sibling Core checkout with its Q35 build directory. It suppresses publication of the rebuilt monitor.
 
 ```sh
 python3 -B scripts/probe-graph.py
-python3 -B scripts/probe-graph.py --core ../MD-Core
+python3 -B scripts/probe-graph.py --core ../Core
 ```
 
 Measured with Apple Clang 21.0.0 and Zig 0.14.1's LLD. The synthetic image SHA-256 was `b637d549ad7f7896d94a2956398b8871a23957ad7dd010d8c0f7b317e96fd458`. The 82,432-byte monitor SHA-256 was `6c547b8dbbfcd08e3d429bcb0af6015d3e81e01dcd4746920b4314e1a2ab187d`.
