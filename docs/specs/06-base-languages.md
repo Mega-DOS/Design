@@ -95,7 +95,7 @@ The examples below illustrate useful C23 behavior and tests for 09. They impose 
 
 #### Integer types
 
-Follow A1. A byte is 8 bits, `int` is 32 bits, and `long`, pointers and `size_t` are 64 bits in the proposed native x86-64 ABI. Keep the standard signed and unsigned integer types available.
+Follow [A1](04-execution-abi.md#a1--calls-between-c-and-assembly). A byte is 8 bits, `int` is 32 bits, and `long`, pointers and `size_t` are 64 bits in the native x86-64 ABI. Keep the standard signed and unsigned integer types available.
 
 | Role | Type | Example |
 | --- | --- | --- |

@@ -12,6 +12,62 @@ Keep the [first RAM workspace](specs/11-datasets.md#the-first-ram-workspace) and
 
 [Dataset administration and transfer](specs/11-datasets.md#the-fog) can evolve independently. Defer snapshot exchange between RAM and disk, conflict handling, retention tuning, specialized image write policies, clone management and any forensic recovery utility. No release number is assigned to them. The [permanent RAM service](specs/11-datasets.md#the-permanent-ram-volume) can gain restart support after the first multi-file builds work.
 
+### Universal binaries
+
+Keep one complete, independently usable file per target. A **universal binary** adds an outer directory of those slices. Keep the usual extension and distinguish the forms by their contents. A single-target producer or recovery tool can continue to work with just the ordinary file. This is an optional extension to [04 A2](specs/04-execution-abi.md#a2--object-files-static-libraries-and-program-units).
+
+| File | Contents of each slice | Who chooses |
+| --- | --- | --- |
+| `.LIB` | An ordinary indexed static archive with its own symbol table | The linker uses the build target, then resolves symbols within that archive. |
+| `.EXE` | A complete PE32+ program unit, including its resources and native identity | The launcher uses the active machine and supported ABI. |
+| `.DLL` | A complete PE32+ shared library once that format exists | The loader must match the calling process. |
+| `.OBJ`, if useful later | One ordinary COFF object | The build tools use the same target as for a library. |
+
+Use a distinct outer format identifier. Keep a working outer DOS stub on a universal executable. The native launcher recognizes the directory before interpreting an inner PE header. Extracting a slice must recover the original standalone bytes, with its own headers and stub. Keep offsets within a slice relative to its own start. Avoid nested universal files, compressed slices, shared payloads and cross-slice references. The exact directory encoding remains open.
+
+**Validate before choosing.** Check version, count, role, offsets, lengths, alignment and disjoint ranges against the complete file. Apply the [integrity policy](#package-trust) to the entire revision, including unfamiliar slices. Match recognized inner headers to their declarations. An intact unknown target is ineligible. Damage anywhere rejects the revision, including damage to a slice this machine would never run.
+
+**Select predictably.** Require the right role, machine, ABI and available facilities. Later CPU variants can declare extra instructions and an explicit publisher preference among compatible alternatives. A baseline implementation can run when an optional instruction set is absent. Reject ambiguous ties and report when no target qualifies. Never try another slice to conceal a failed check.
+
+**Tools and views.** List, verify, combine, extract, replace and remove slices without executing them. A filesystem [access method](adr/0013-coherent-representations.md) can expose the directory and bounded slice streams over the packed bytes. A plain byte copy includes every slice. Test an ARM64 cross-link on x86-64, an unknown intact slice, damage to that same slice, overlapping ranges and reversed directory order. Keep universal support out of the boot and self-hosting requirements.
+
+### Executables and installers
+
+These are directions for later distribution formats. The bootstrap still needs only [standalone commands and plain streams](specs/04-execution-abi.md#a2--object-files-static-libraries-and-program-units).
+
+- **`.EXE` runs directly.** Carry every application resource needed for standalone use inside the PE32+ image. In a universal executable each target's image must work on its own. A program may also offer to install itself. Leave open whether a trailing ZIP could supply extra assets solely for building out the installed application folder. A standalone launch must work without that archive.
+- **`.MDI` installs an application.** A Mega-DOS Installer is a ZIP package. It can contain several executables, libraries, translations, external GUI assets and other application resources. The [Installer Service](https://github.com/Mega-DOS/MD-Design/issues/30) handles it. Browsing the archive grants no permission to install or run its contents.
+
+Carry the portable designation in the serialized artifact so a byte copy across filesystems preserves it. A native property can expose that designation. Leave the exact encoding open.
+
+### Local installation and optimization
+
+**Keep the source.** A [portable artifact](adr/0013-coherent-representations.md#a-portable-file-keeps-its-bytes) stays packed and complete, even on a local disk. A portable `.EXE` can also be an installer. Installation never consumes the `.EXE` or Mega-DOS Installer (`.MDI`) file. Running an installer from a USB drive may create a separate optimized application on a local disk.
+
+**Choose the local contents once.** Follow the manifest’s dependencies. Omit only components declared independently removable, such as other host implementations, unused translations or a GUI on a text system. An x86-64 development installation can omit the ARM64 host compiler while retaining the ARM64 code generator, headers and libraries required to build for that target.
+
+**Allow a one-way installation.** A 4 GiB installer might produce a 200 MiB native application. The installation need only retain the selected components and the evidence required for their use. The owner controls how long to keep the separate installer. Copying the installed application carries its current contents and offers no reconstruction of missing variants. The [Installer Service review](https://github.com/Mega-DOS/MD-Design/issues/30) covers lifecycle and removal.
+
+Apply the following rules in order. The destination determines where installation can optimize. The source remains intact throughout.
+
+| Condition | Action |
+| --- | --- |
+| The destination is portable or remote storage, or the executable forbids optimization | Skip optimization. |
+| An `.EXE` or `.MDI` performs a local installation | Optimize the new application automatically. |
+| The user drags installable software into a local App folder | Install and optimize a separate application automatically. |
+| The user places a portable-only program in an App folder | Keep the complete file directly runnable. |
+| Any other eligible local launch | Prompt on first successful launch before optimizing. A portable file always keeps all its bytes. |
+
+The prompt offers a separate local installation and explains what will be omitted and where the result can run. Declining leaves the program runnable. A portable designation always protects the source, even after consent. An installed object describes the actual components retained and must satisfy local launch policy in its own right.
+
+Other access methods can offer local optimizations as well. Account for their work and storage, respect grants and keep the original representation available when the optimization only adds an index or a cache.
+
+### Package trust
+
+An unfamiliar architecture can be skipped during selection. Verification of a received executable covers the entire transfer, including unfamiliar slices. Reject a mismatch before extracting or optimizing anything for use. Known damage blocks launch of the affected revision until the expected contents are restored, even when another slice would run. An independently verified older revision the owner has retained remains usable under [ADR 0005](adr/0005-owner-control-of-installed-software.md).
+
+Distinguish a local build without publisher credentials from a failed verification. Explore Fedora’s approach to package distribution and repository trust, with the aim of avoiding a mandatory central developer account. How to establish the expected contents and who can authorize new application software remain open. Keep this review separate from the [system and recovery rules](specs/03-installation-trust.md#t3--publisher-authority-and-verified-rotation).
+
 ## Stage 2 · Complete text system
 
 Improve the CLI and utilities. Add a system installer, object browsers and a reusable text user interface library. Explore SSH and Internet access. The full-screen editor needed for Stage 1 can precede a general library. Networking remains optional here and absent from the offline build test.

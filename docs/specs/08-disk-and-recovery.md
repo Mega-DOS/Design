@@ -108,6 +108,8 @@ An access method can answer three questions about a typed stream. What propertie
 
 Consider a single file named `TOOLS.ZIP`. Opening its main stream yields the original archive bytes. Opening its directory view lets a directory tool list members and open one by name. The ZIP remains a plain file on disk. A directory view does not require a second copy of its contents.
 
+[ADR 0013](../adr/0013-coherent-representations.md) applies the same rule to a portable executable. Keep its exact packed main stream. Metadata can expose the target directory, slices and their resources without duplicating the payload. Bind the index and each active image to the revision they describe. A later page fault must use the same validated bytes even after another writer replaces the file. Installation produces a [separate application](../future-goals.md#local-installation-and-optimization).
+
 The following example shows views of the same stored file. The labels describe operations and results, leaving DOS path syntax open.
 
 ```text

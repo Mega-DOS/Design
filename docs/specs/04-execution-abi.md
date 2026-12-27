@@ -6,36 +6,42 @@
 
 The loader hands one physical image to the kernel. The assembler starts with a private address space and two file grants. This specification traces how the machine gets from the first boundary to the second.
 
-**Must** identifies an invariant. The file formats and extensions in A2 are settled. The v1 layouts, values and limits are proposals. [ADR 0006](../adr/0006-first-reference-machine.md) selects x86-64 first. The general native calling convention, trap registers and user entry stubs are open. [A3](#a3--disk-loader-entry-and-kernel-entry) fixes the kernel entry separately. A v1 producer and consumer must agree on them. [05 Boot policy](05-boot-policy.md) decides which image can run. The [glossary](../../GLOSSARY.md) defines the shared terms.
+**Must** identifies an invariant. [ADR 0006](../adr/0006-first-reference-machine.md) selects x86-64 first. [ADR 0014](../adr/0014-native-abi.md) chooses one native calling convention per CPU. A2 fixes the bootstrap file formats and extensions. [A3](#a3--disk-loader-entry-and-kernel-entry) and [A5](#a5--program-launch) specify the machine state before the first C call. The proposed record encodings, limits and example numbers can change before ABI 1. Trap registers remain open. [05 Boot policy](05-boot-policy.md) decides which image can run. The [glossary](../../GLOSSARY.md) defines the shared terms.
 
 ## A1 · Calls between C and assembly
 
-Keep little-endian LP64 as the proposed native model on x86-64. A byte is 8 bits. See [serialized bit order](12-streams-and-pipes.md#byte-operations) for the convention within a byte. C `int` is 32 bits. `long`, pointers and `size_t` are 64 bits. Shared records use explicitly sized unsigned fields. Keep compiler-specific layouts, bit fields and native pointers out of serialized records.
+Use little-endian LP64 on x86-64. A byte is 8 bits. See [serialized bit order](12-streams-and-pipes.md#byte-operations) for the convention within a byte. Plain `char` is signed. C `short` is 16 bits and `int` is 32. The distinct types `long` and `long long` are both 64 bits, as are pointers. Use `long` for `int64_t`, `intptr_t`, `ptrdiff_t` and `intmax_t`, `unsigned long` for `uint64_t`, `uintptr_t`, `uintmax_t` and `size_t`, and `int` for `wchar_t`. Shared records use explicitly sized unsigned fields. Keep compiler-specific layouts, bit fields and native pointers out of serialized records.
+
+Follow the [System V AMD64 processor supplement](https://gitlab.com/x86-psABIs/x86-64-ABI) for calls between native modules, including aggregate classification and returns, register preservation and variadic calls. Use binary32 and binary64 for `float` and `double`, and 80-bit extended precision in 16 bytes for `long double`. Implement each facility with its final calling rules as the compiler grows. Disable the red zone throughout, including user programs.
+
+Equal width leaves `long` and `long long` distinct in C. They have different conversion ranks and can select different `_Generic` associations. Match the declared type even when both values occupy a single register. A restricted compiler can reject a facility it cannot yet lower correctly. It must never give accepted calls a private, simpler layout.
 
 | Boundary | Proposed rule |
 | --- | --- |
-| Public C function | Fixed prototype, integer and pointer arguments, scalar results or caller-provided output buffers. Specify argument registers, spill order and aggregate returns before linking independent tools. |
+| Published C interface to assembly or another language | Prefer fixed prototypes, explicitly sized integers and pointers, scalar results or caller-provided output buffers. Ordinary C modules can pass and return structures by value. A shared header alone creates no long-term compatibility promise. |
 | Assembly helper | Document clobbers, preserve the native callee-saved set, align the stack for each call and keep no live data below the stack pointer. Account for return addresses, padding and outgoing arguments. |
 | Floating-point and vector state | Keep the initial public interfaces integer-only. Preserve all enabled user state across a thread switch or deny access until restored. Include any state used implicitly by generated code. |
 | Other language runtimes | Export a C entry point. Keep object ownership, unwinding and runtime metadata on the originating side. Translate failures into explicit status values. |
 
-Use the [UEFI x64 calling convention](https://uefi.org/specs/UEFI/2.11/02_Overview.html#x64-platforms) at firmware boundaries. Test the adapter separately from ordinary C calls and kernel entry. A future Arm binding can use [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst) without changing the records.
+Confine the [UEFI x64 calling convention](https://uefi.org/specs/UEFI/2.11/02_Overview.html#x64-platforms) to the firmware adapter. This includes entry from firmware, firmware calls and any callbacks. If a port later uses [UEFI runtime services](https://uefi.org/specs/UEFI/2.11/08_Services_Runtime_Services.html) after boot, isolate those calls in the adapter too. The kernel, HAL outside that adapter, drivers, services and applications share one native calling convention. A future Arm binding can use [AAPCS64](https://github.com/ARM-software/abi-aa/blob/main/aapcs64/aapcs64.rst) without changing the records.
 
 A pointer passed within one process borrows the stated byte range until return. A callee that queues work must copy the data or acquire an explicit longer-lived grant before returning. A pointer from one process has no meaning in another.
 
 ### Comparing x86-64 calling conventions
 
-**First candidate, still open.** Pair LP64 with the [Microsoft x64 calling convention](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention). For integer or pointer arguments in positions one through four use RCX, RDX, R8 and R9 respectively. Charge the caller's 32-byte parameter area to its frame. Compare with [System V AMD64](https://gitlab.com/x86-psABIs/x86-64-ABI) on the same sources, with the same data model, no red zone and the same COFF and PE32+ requirements. Keep firmware calls on the UEFI convention in either trial.
+**Native choice.** For a simple sequence of integer or pointer arguments use RDI, RSI, RDX, RCX, R8 and R9 in order. No mandatory home area is needed. With [Microsoft x64](https://learn.microsoft.com/en-us/cpp/build/x64-calling-convention), RCX, RDX, R8 and R9 carry the first four and the caller reserves 32 bytes of home space. The [Readable method](../../scripts/probe-readable.m) has five arguments counting the receiver and selector. All five fit in native argument registers. A kernel reached from a monitor can use the native convention without reproducing a firmware call.
 
-**Bootstrap comparison.** Exercise integer and pointer calls in both directions across C and assembly. Include register exhaustion, structure arguments and returns, variadic calls and preservation of machine state. Measure stack bounds along whole paths, emitted code size, runtime helpers and changes required to the tools. Use small host fixtures for cases beyond the current native compiler. Record gaps before selecting the convention.
+For nine `uint64_t` arguments the caller aligns `RSP` to 16 bytes before `call`. On entry the return address is at `[RSP]` and arguments seven through nine are at offsets 8, 16 and 24. Return a single `uint64_t` in `RAX`. Restore `RBX`, `RBP`, `R12–R15` and the stack, and keep DF clear across calls. An asynchronous interrupt must preserve every interrupted value its handler can change, including caller-saved registers. Apply the full processor supplement for mixed classes and stronger alignment requirements.
 
-The [host experiment](../../research/clang-coff.md) linked a freestanding C23 caller to two C++ objects. Clang's Windows MSVC target and its Cygwin target both emit AMD64 COFF but disagree about `long`. [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) tracks the comparison, ABI identification and minimum binary profile.
+**Bootstrap comparison.** Check the choice against Microsoft x64 using the same LP64 sources, no red zone and the same COFF and PE32+ requirements. Exercise integer and pointer calls in both directions across C and assembly. Include register exhaustion, structure arguments and returns, variadic calls and preservation of machine state. Measure stack bounds along whole paths, emitted code size, runtime helpers and changes required to the tools. Use small host fixtures for cases beyond the current native compiler. Record gaps before freezing ABI 1.
+
+The [first host experiment](../../research/clang-coff.md) linked a freestanding C23 caller to two C++ objects. Clang's Windows MSVC target and its Cygwin target both emit AMD64 COFF but disagree about `long`. The [calling convention probe](../../research/abi-probes.md) varies the call separately while keeping the LP64 data model. [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) tracks the remaining profile and conformance work.
 
 **Later interoperability.** As facilities become available, exchange objects between the [base and extended builds](09-native-tools.md#one-suite-two-builds) in both directions. Test Objective-C dispatch. Exercise C++ exception handling within the C++ runtime and translate failure at a C entry point. The runtime ABIs remain separate choices. These tests add no Stage 0 prerequisites.
 
 ## A2 · Object files, static libraries and program units
 
-Mega-DOS uses the [PE/COFF formats](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) for the following stages of a build.
+The bootstrap uses the [PE/COFF formats](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) for the following stages of a single-target build. [Universal binaries](../adr/0013-coherent-representations.md#a-portable-file-keeps-its-bytes) and [installer packages](../future-goals.md#executables-and-installers) can come later.
 
 | Extension | Format | Role |
 | --- | --- | --- |
@@ -61,7 +67,36 @@ At Stage 0 the tools can exchange the same byte streams through memory or files 
 - Statically link the bootstrap units. Reject unsupported directories or fix-ups that affect loading, unresolved imports, overlapping mapped pages, writable executable aliases and entry points outside aligned, initialized executable code. Reject out-of-range relocations before applying them. Keep the firmware loader’s relocation requirements separate from the fixed placement of the first kernel.
 - Link the kernel for a physical address reserved by the machine profile. Reject placement conflicts. User units link at virtual addresses in separate address spaces. Two drivers may use identical virtual addresses with distinct private backing pages.
 
-06 defines source restrictions. [09 Native tools](09-native-tools.md) will specify the supported COFF records, AMD64 relocation set, archive lookup and ABI compatibility checks. For restricted builds, its call graph checks must cover selected library members, assembly and immutable dispatch tables. Dynamic linking, plug-ins and application packaging are outside the bootstrap demonstration.
+06 defines source restrictions. [09 Native tools](09-native-tools.md#selecting-objects-and-library-members) covers selection and the evidence each tool supplies. Dynamic linking, plug-ins and [multi-target packaging](../future-goals.md#universal-binaries) are outside the bootstrap demonstration.
+
+### Identifying a native binary
+
+**Version the contract independently.** ABI 0 is experimental. Rebuild disposable fixtures when it changes. Never bless an old Microsoft x64 or LLP64 object by adding a label. Aim to freeze ABI 1 during Stage 0. A new compiler, OS release or optional feature alone does not change that generation. Advance it for an incompatible change. A consumer must explicitly support the given generation. It cannot infer compatibility from a smaller number.
+
+**Describe the requirements.** Use a bounded record beginning with the eight ASCII bytes `Mega-DOS`. Give the record its own schema version and byte length. Identify the ABI generation, target machine, data model, calling convention and required processor, runtime and loader features. Identify the intended role, including ordinary code usable by several roles. An image declares one role such as command, service, driver or kernel. Reserve room to extend the roles later. A role constrains where the image may run. Only the launch or boot policy can give it authority.
+
+| Producer | Consumer check |
+| --- | --- |
+| Compiler through assembler, or hand-written assembly | Emit one link-only `.mdabi` section per native COFF object. Check it against the COFF machine and requested target. Keep restricted-build call evidence in [`.mdcall`](09-native-tools.md#n3--what-must-pass-before-publication) independently. |
+| Librarian and linker | Preserve the member records. Check every direct object and every selected member. Require compatible roles and the same ABI. Combine their requirements within the declared target limits and emit one canonical image record. Remove the input sections. |
+| Native image writer | Use a Mega-DOS PE subsystem and put the image record at the end of the DOS stub immediately before `PE\0\0`. Preserve the standard PE offset. Emit a real EFI application for the firmware path in A3. |
+| Inspector and loader | Require the subsystem **and** record for a native image. Check the requested role, machine, ABI and all requirements against the headers, actual target and available facilities. An image that only resembles a native image must fail before activation. |
+
+Reject missing, duplicate, truncated or contradictory declarations, unsupported versions or required features and nonzero reserved fields. Bound all offset and length arithmetic before accessing a record. Report the affected input, expected target and mismatch. An explicit firmware build may use the adapter described in A3. Ordinary links must reject foreign objects. Neither these checks nor the signature bytes authenticate a publisher.
+
+**Finding the record.** Validate the MZ header, read the little-endian `e_lfanew` at file offset `0x3c`, and check the PE signature and header bounds there. Locate the record backwards from that offset by a fixed, documented distance for the bootstrap encoding. Require the record to fit entirely in the stub reservation and check its length. Never search the file for a matching string. For example, a 32-byte reservation at `0xa0` would end at `0xc0`. The PE signature, 20-byte file header, 240-byte optional header and one 40-byte section header would then end at offset 496. Recompute header size and alignment for the actual sections. This is a sizing example. Exact field widths, offsets and extension rules still need fixtures.
+
+### Distinguishing Mega-DOS from Windows
+
+Use a distinct [PE Subsystem](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#windows-subsystem) for native images. Windows `NATIVE` (1) already has a meaning. The candidate `0x444D` spells `MD` in file order. The [survey](../../research/abi-probes.md#subsystem-survey) found no matching assignment in the tables checked. This is **provisional**. Before adoption, repeat the check, request an assignment if there is a registry and otherwise announce the proposed use for collision review. Make no assumption about how a foreign loader will react to an unknown value.
+
+Supply a replaceable, working 16-bit DOS stub. It must identify Mega-DOS and exit unsuccessfully under DOS. Preserve `MZ`, the pointer to the PE header and the reserved ABI record on replacement. The default message is
+
+> This program requires Mega-DOS.
+>
+> Your DOS is insufficiently Mega.
+
+**Before freezing ABI 1.** Publish the exact record and section layouts, relocations with range and overflow rules, archive indexes, placement constraints, rejection cases and complete byte examples. A second implementer must be able to assemble, link, inspect and load the examples using the documentation alone. Exchange inputs in both directions. Distinguish a well-formed unsupported target from a malformed file.
 
 ### Initial stack size
 
@@ -83,7 +118,8 @@ Finish policy selection and all boot storage operations before retiring platform
 
 **x86-64 kernel entry.** Keep paging active in 64-bit mode on one bootstrap CPU. [UEFI supplies initial mappings](https://uefi.org/specs/UEFI/2.11/02_Overview.html#x64-platforms). Reserve all live page tables, exception state and stacks until replaced. Apply [02 M4](02-reference-machine.md#m4--from-disk-loader-to-independent-operation) to firmware device queues and buffers before releasing any boot services memory. Keep fault handling available through the change of mappings.
 
-- Enter at ring 0 in long mode with maskable interrupts disabled and the direction flag clear. Use the following x64 call sequence on the dedicated bootstrap stack. Align the stack to 16 bytes before the call and provide 32 bytes of home space. Pass the physical directory address in `RCX` and its exact byte length in `RDX`. No other register conveys a boot fact. The entry must never return.
+- Enter at ring 0 in long mode with maskable interrupts disabled and the direction flag clear. Pass the physical handoff directory address in `RDI` and its exact byte length in `RSI`. Set `RSP` to the 16-byte-aligned top of the dedicated bootstrap stack. Zero every other general-purpose register, including `RBP`. A direct branch or a jump through RIP-relative memory can leave all scratch registers clear.
+- **Jump to a kernel-owned assembly stub.** There is no saved return address, home area or continuation in the loader or monitor. The stub’s ordinary System V `call kernel_entry` pushes an eight-byte return address inside the kernel. At entry to the C routine, `RSP + 8` is aligned to 16 bytes. Account for the call in the stack proof and trap if the routine returns. A direct jump to an ordinary C function would give it the wrong stack alignment.
 - Identity-map the kernel entry, handoff pages and bootstrap stack. Keep live transfer code, translation tables and exception state reachable until replaced. The kernel can build the rest of its mappings from the physical inventory.
 - The kernel must install its exception vectors and protected mappings before enabling interrupts or starting user code. Check the directory before using it to free memory or issue grants. Stop or reset on failure. A reset after a recorded trial consumes that attempt.
 - Retire loader memory only after the last reference and outstanding transfer end. Keep the bootstrap stack reserved through the stack switch. No peripheral driver retains a firmware callback.
@@ -95,6 +131,8 @@ Finish policy selection and all boot storage operations before retiring platform
 The [single linked Q35 image](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/boot/docs/README.md#private-boundary-for-the-first-prompt) can use a private `QMD0` record internally. [MD-Core at 4396282](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/boot/stage0.h#L15) uses version 3. End that exception when the first startup process is loaded **or** the first independently built kernel is tried, whichever comes first. A later `run` or a built-in driver probe alone does not start the service chain.
 
 **One entry.** The disk loader and [monitor go](07-microkernel-and-hal.md#placing-and-starting-a-replacement) use the same image checks, placement rules, fresh `MDBH` directory, A3 machine state and kernel entry. Identify every loaded module and its live extents. Use the same format even if one EFI file contains the whole set. A raw address experiment can ignore the directory.
+
+**Migration from Stage 0.** [MD-Core at 19aae37](https://github.com/Mega-DOS/MD-Core/tree/19aae37051e5b32298490b2415b31a06dd95e5e2) still [calls the kernel](https://github.com/Mega-DOS/MD-Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/hal/cpu/x86_64/takeover.S) with `RCX`, `RDX` and 32 bytes of home space. Its [raw jump](https://github.com/Mega-DOS/MD-Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/hal/cpu/x86_64/handoff.S) supplies no directory. Change the calling sequence and its [stack checks](https://github.com/Mega-DOS/MD-Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/hal/tools/x86_stack.py) together. The private record can exercise the new entry sequence before the full directory exists.
 
 On a warm transfer build the map from current ownership. Reserve the old execution path until the last instruction that needs it. Carry forward verified boot-source facts and still valid platform data, including the ACPI root and optional display description. Never pass an obsolete free list, a firmware handle or a live grant. Boot services have already ended. Reevaluate device state. Origin is diagnostic. A monitor transfer cannot select an installed pair, start or confirm a trial, or count as a disk boot.
 
@@ -145,6 +183,8 @@ Place the directory, platform description and startup recipes wholly inside rese
 ## A5 · Program launch
 
 After admission, create a private address space and install only the explicitly granted handles. Validate the complete record before making the process runnable. On failure unwind the partial launch and its new charges. Enter unprivileged code with a private aligned stack, a pointer to the read-only launch record in that process and its length. Clear unused general registers. Initialize or disable all other user-visible state. No loader addresses, parent handles or stale stack contents may leak. The startup stub calls C and exits through A6. The record remains valid until process exit.
+
+**x86-64 process entry.** Start commands, drivers and services alike at their own startup stub. Set `RDI` to the process-local address of `MDLP`, `RSI` to its exact byte length and `RSP` to the 16-byte-aligned top of the stack. Zero every other general-purpose register and clear the direction flag. Supply no synthetic return address or home area. The stub makes the first ordinary System V call. The kernel never adjusts the stack specially for a driver. A3 uses a physical boot directory at ring 0. A user process receives only its own launch record at ring 3.
 
 ### Stack allocation and guard pages
 
@@ -202,7 +242,9 @@ A successful receive with no reply handle is a kernel retirement notice. It gran
 
 ### Calling a service
 
-**Proposed synchronous trap.** Selector 0 exits with a 32-bit code and never returns. Selector 1 makes a call. A6 specifies ten ordered input values in addition to the selector. Zero-extend all 32-bit inputs. The [x86 entry study](../../research/x86-protection.md) compares entry instructions. Specify the binding, clobbers and return checks together. If a binding uses a memory descriptor, snapshot and validate it before using any address from it.
+**Exit.** Preserve an unsigned 64-bit exit status through process termination, supervision, scripts and diagnostics. Only zero indicates successful process completion. A language runtime converts its own result at the exit boundary. Keep [artifact and log completion](12-streams-and-pipes.md#independent-results) separate.
+
+**Proposed synchronous trap.** Selector 0 exits with that full status and never returns. Selector 1 makes a call. A6 specifies ten ordered input values in addition to the selector. Zero-extend all 32-bit inputs. The [x86 entry study](../../research/x86-protection.md) compares entry instructions. Specify the binding, clobbers and return checks together. If a binding uses a memory descriptor, snapshot and validate it before using any address from it.
 
 | Input positions | Call input |
 | --- | --- |
@@ -268,5 +310,9 @@ The proposed `svc #0` used `x8` for the selector, `x0–x7` and `x9–x10` for t
 | 04-T · A3–A4 | Enter the same kernel from disk and from the monitor with different reserved pages. Compare the entry trace, module identities and two maps. | One decoder and entry work in both cases. Each map covers its own live ranges. Only disk entry uses firmware services before transfer. |
 | 04-U · A4 | Boot path 5 deliberately. Omit the initial process on paths 1–4 and 6, and omit a driver recipe on path 6. | Only the deliberate kernel-only image reaches the monitor. Invalid inputs cannot downgrade into a working bootstrap. |
 | 04-V · A1–A2 | For each candidate pass a value greater than `UINT32_MAX` as `long` through an independently built caller and callee. Substitute a 32-bit `long` object, then a different calling convention with the same machine tag. | Matched pairs preserve the high bits. The tools reject both mismatches before publishing an image. Record unsupported object features separately. |
+| 04-W · A3–A4 | Seed unused registers with nonzero values before preparing the transfer. Trace the first instruction and the first C call from both disk and image `go`. | Both paths pass only `RDI` and `RSI` on a fresh aligned stack. The other general registers are zero, IF and DF are clear and the first return address belongs to the kernel. A returning test body traps there. |
+| 04-X · A5 | Launch a driver and an ordinary tool with different records. Inspect their stacks and registers before the first C call. | Both start through the same ABI. Each sees only its own record, no synthetic caller and no special driver frame. |
+| 04-Y · A6 | Repeat the [wide exit test](https://github.com/Mega-DOS/MD-Core/blob/19aae37051e5b32298490b2415b31a06dd95e5e2/test/q35/execution/check_program_image.py#L75-L89) with successful transfers and exit status 2⁴⁰. | The launcher reports 1099511627776. The output remains incomplete and the log complete. |
+| 04-Z · A2 | Try a valid native command, an EFI image, a Windows image, a mismatched role, a missing marker, a duplicate object declaration, a bogus `e_lfanew` and a decoy signature in the payload. Execute the default stub under DOS. | Only the native command passes command admission. No failure grants authority or replaces a working output. DOS prints both lines and returns an error. |
 
 06 defines the C types and permitted declarations. 07 specifies service receive and reply operations, blocked threads, startup recipes and teardown. 08 defines persistent formats separately. 10 assigns service operations and defines how larger launches are prepared within bounded storage.

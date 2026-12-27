@@ -54,6 +54,7 @@ The acceptance cases describe work to verify. Track design decisions in [MD-Desi
 - [C coding guides](research/restricted-c-guides.md) examines candidate restrictions for the core and ways to measure memory use in userland.
 - [TinyCC or a new native C compiler?](research/native-compiler.md) compares porting effort, host self-compilation, language probes and call cycles.
 - [Clang, C++ and AMD64 COFF](research/clang-coff.md) links a C23 caller and two C++ objects and shows where the runtime becomes necessary.
+- [Native calls, archives and kernel entry](research/abi-probes.md) compares two x86-64 calls, tests a two-CPU library and inspects the first kernel call.
 - The [ARM64 COFF and PE study](research/arm64-coff.md) traces a statically linked command from assembler output through archive lookup and image relocation.
 - [Objective-C runtime](research/objc-runtime.md) compares fixed dispatch tables, manual ownership and ARC on AArch64, including two experiments with iterative destruction.
 - [Inspection without Foundation](scripts/probe-base/README.md) checks one shared header with a C23 client and an Objective-C service.
@@ -87,6 +88,10 @@ The acceptance cases describe work to verify. Track design decisions in [MD-Desi
 [0011 · Keep waiting in the kernel and machine state in the port](docs/adr/0011-kernel-boundary.md) brings forward an Arm boot test while preserving Q35 as the reference machine.
 
 [0012 · Prefer progressive extension](docs/adr/0012-progressive-extension.md) asks what still works when a richer compiler, debugger or web engine is removed.
+
+[0013 · Keep representations of one object coherent](docs/adr/0013-coherent-representations.md) shows how a byte copy and a loader can read the same universal executable through different views.
+
+[0014 · Use one native calling convention per CPU](docs/adr/0014-native-abi.md) confines firmware conventions to the adapter and explains how the kernel takes control.
 
 ## License and attribution
 

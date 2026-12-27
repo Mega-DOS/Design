@@ -4,6 +4,8 @@
 
 **Host experiment for [Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23).** Yes, for a small freestanding example. A C23 caller and two C++20 translation units linked with the [MD-Core entry stub](https://github.com/Mega-DOS/MD-Core/blob/439628222cadf7b34fa2d9222be6575455d88123/programs/start.S) into one AMD64 PE32+ file. The test used Apple Clang 21.0.0 (clang-2100.5.3.3) on arm64 macOS and LLD 19.1.7 through Zig. No Cygwin headers or runtime libraries entered the build.
 
+This experiment predates [ADR 0014](../docs/adr/0014-native-abi.md). Its LP64 objects still use Microsoft x64 calls. See the [separate call and entry probes](abi-probes.md) for what a native toolchain must change.
+
 ## What the host showed
 
 | Target | `sizeof(long)` | `sizeof(void *)` | Observation |

@@ -68,7 +68,7 @@ The [02 reference machine](02-reference-machine.md#m3--physical-accounting) has 
 
 ## N2 · From source to a program unit
 
-Follow [04 A1–A2](04-execution-abi.md#a2--object-files-static-libraries-and-program-units). Use little-endian x86-64 with the proposed Mega-DOS LP64 ABI, relocatable COFF `.OBJ` files, indexed static `.LIB` archives and statically linked PE32+ `.EXE` units. Reject incompatible ABIs even when the machine tags match. The disk loader must also meet its platform entry contract.
+Follow [04 A1–A2](04-execution-abi.md#a1--calls-between-c-and-assembly). The single-target bootstrap uses little-endian x86-64, System V AMD64 calls, LP64, no red zone, relocatable COFF `.OBJ` files, indexed static `.LIB` archives and statically linked PE32+ `.EXE` units. Reject incompatible ABIs even when the machine tags match. Check the disk loader's firmware adapter and its native kernel transfer separately.
 
 **Assembly first.** The first native C compiler must emit x86-64 assembly text. The same assembler handles compiler output and hand-written sources. It owns instruction encoding, relocations and COFF emission. Both compiler candidates in N4 must demonstrate this path.
 
@@ -80,7 +80,18 @@ READ.ASM → assembler → READ.OBJ → librarian → IO.LIB ───┘
 
 The compiler can exit after saving `COPY.ASM`. The assembler can then reuse the released memory within the same job. Give it the exact saved revision. Measure the peak memory at the handoff and the cost of writing, reading and parsing the text. Direct COFF output can be evaluated later against this baseline.
 
-A build must work with [plain streams](08-disk-and-recovery.md#d2--what-the-bootstrap-must-understand), without a type registry, named streams or package services. The detailed COFF records, AMD64 relocation set, archive lookup rules and ABI identification remain open.
+A build must work with [plain streams](08-disk-and-recovery.md#d2--what-the-bootstrap-must-understand), without a type registry, named streams or package services.
+
+### Selecting objects and library members
+
+1. Choose the output machine, ABI, role and permitted features before resolving symbols. A cross-build uses the requested target even when the tools run on another CPU. Check every direct object against [04 A2](04-execution-abi.md#identifying-a-native-binary).
+2. The librarian preserves the original object bytes and enough index information to find **all** candidates for a symbol. Validate the index and member bounds before trusting offsets. Bootstrap writers can produce single-target archives exclusively. A reader that cannot represent competing candidates must diagnose the ambiguity.
+3. For an unresolved reference, filter candidates by target compatibility before choosing a definition. An intact member for another CPU can remain unselected. Reject an unsatisfied reference or equally eligible competing strong definitions. Member order must never decide between targets. A corrupt index or malformed declaration cannot silently redirect the link.
+4. Recheck each selected member’s identity and definition against the index. Only selected members contribute code, relocations, ABI requirements and call evidence. Apply N3 before publishing. Record member, symbol, target and selection in the link map. Report the archive and member on failure and keep the last working output.
+
+**Test.** Give `IO.LIB` two definitions of `read_block`, one for each CPU. Reverse member order and repeat each target link. Either the reader reports its unsupported archive format or both orders select the same correct member. Add a second equally eligible strong definition for one target. Only that target’s link must fail in a reader supporting mixed archives. The [host trial](../../research/abi-probes.md#two-definitions-in-one-archive) illustrates why an ordinary symbol index alone is insufficient. A later [universal library](../future-goals.md#universal-binaries) chooses a whole single-target archive first.
+
+[Wayfinder #23](https://github.com/Mega-DOS/MD-Design/issues/23) still needs exact index and record encodings, a bounded extraction algorithm, the minimal AMD64 relocation set with arithmetic and overflow cases, and interoperable examples. Keep weak definitions, COMDAT and import libraries outside the first subset.
 
 ### Adding a language feature
 

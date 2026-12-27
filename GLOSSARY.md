@@ -22,9 +22,25 @@ One linked body of code with its own data, resources and loading requirements. I
 
 The description of a **program unit** that identifies its constituent **streams** and how they form a loadable image.
 
+**Universal binary**
+
+One executable, library or object file containing complete **architecture slices** for several targets.
+
+**Architecture slice**
+
+One independently usable target version of a **universal binary**. An executable slice contains one **program unit**.
+
+**Portable artifact**
+
+A file marked for [byte-for-byte preservation](docs/adr/0013-coherent-representations.md#a-portable-file-keeps-its-bytes). Its packed **main stream** is authoritative regardless of the number of targets it supports.
+
+**Thinning**
+
+Omitting declared optional components when creating a separate, machine-specific **application**. A **portable artifact** is never thinned.
+
 **Application**
 
-A **filesystem object** that brings together one or more **program units**, shared resources and other child objects as a single installable whole. Its portable representation is a ZIP package.
+A **filesystem object** that brings together one or more **program units**, shared resources and other child objects. A ZIP package represents an application for interchange. A locally installed application can be specific to one machine.
 
 **Application manifest**
 
@@ -352,7 +368,7 @@ A typed value describing an **object**. The value may be stored, computed or sup
 
 **Access method**
 
-A format-specific module that presents a typed **stream** as **properties**, **virtual streams** or child **objects**. Each access method defines which operations it supports, including any edits.
+A format-specific module that presents one or more typed **streams** as **properties**, **virtual streams** or child **objects**. Each access method defines which operations it supports, including any edits.
 
 **Projected property**
 
@@ -380,7 +396,7 @@ A bounded, one-way [stream](docs/specs/12-streams-and-pipes.md#live-pipes) that 
 
 **Virtual stream**
 
-A **stream** whose bytes an **access method** supplies from another **stream**. An embedded thumbnail is one example.
+A **stream** whose bytes an **access method** supplies from one or more source **streams**. Examples include an embedded thumbnail and an **architecture slice** of a packed **universal binary**.
 
 **Main stream**
 
