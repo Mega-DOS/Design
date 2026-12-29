@@ -2,7 +2,7 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-Use [Wayfinder](https://github.com/Mega-DOS/Design/issues/1) to settle one component at a time. The [numbered specifications](../README.md#draft-specifications) define the contracts. The runs below propose ways to collect evidence. Host experiments and [firmware probes](../research/small-uefi.md) check individual assumptions. The native monitor already runs. The full service read and both self-hosting tests still need demonstration.
+The [numbered specifications](../README.md#draft-specifications) define the contracts. [Where we stand](#where-we-stand) records what the guest has demonstrated. Use [Wayfinder](https://github.com/Mega-DOS/Design/issues/1) to follow the open decisions and [the milestone tests](#what-counts-as-a-first-run) to judge the next build.
 
 ## What Stage 0 needs
 
@@ -16,12 +16,16 @@ Use [Wayfinder](https://github.com/Mega-DOS/Design/issues/1) to settle one compo
 
 ## Where we stand
 
-**Today on Q35.** [Boot the monitor](https://mega-dos.dev/docs/quick-start/), [measure reclaimed RAM](https://mega-dos.dev/docs/reclaimed-ram/) and [pass a result between two programs](https://mega-dos.dev/docs/copy-and-count/). The guest still relies on the host to build the programs. Use disposable images for these runs.
+**29 December 2026 · Stage 0 on Q35.** [Boot the monitor](https://mega-dos.dev/docs/quick-start/) and [build COPY from C](https://mega-dos.dev/docs/native-copy/) on one emulated x86-64 CPU with 128 MiB of RAM. The host builds the monitor and the three [Buildchain](https://github.com/Mega-DOS/Buildchain) seed tools. The guest compiler (CC), assembler (AS) and linker (LD) turn the uploaded source into a program. The monitor runs it directly from LD’s output buffer. All intermediates stay in guest RAM.
+
+**What still depends on the host?** A reset discards those buffers. We still need a [writable workspace](https://github.com/Mega-DOS/Design/issues/34) and the [first independent service read](specs/07-microkernel-and-hal.md#k2--from-handoff-to-the-first-independent-read). [Stage 0 self-hosting](specs/09-native-tools.md#stage-0--replacing-the-tools) requires rebuilding the tools and their support, then repeating with the replacements after removing the seeds and old intermediates. Both that test and the [Stage 1 rebuilds](#a-usable-stage-1) remain open. Use disposable QEMU images throughout.
 
 | Question | Evidence | Next test |
 | --- | --- | --- |
 | Can we spend memory left behind by UEFI? | [Core at `1bdb9b2`](https://github.com/Mega-DOS/Core/tree/1bdb9b295da1f723f4d9d3c737582304a9e7a7de) used a released frame for an uploaded program’s stack. See [the four measured boots](../research/workstation-memory.md#what-the-guest-measured). | Recheck ownership at independent kernel entry. The [Stage 1 budget](../research/workstation-memory.md#simultaneous-commitments) still needs running services and tools. |
-| Can the monitor run a compiler? | [The current image format](https://github.com/Mega-DOS/Core/blob/main/monitor/docs/program.md#accepted-image) accepts the small fixtures. They exercise separate output and diagnostic results. | [Core #65](https://github.com/Mega-DOS/Core/issues/65) tracks the [first compilation](specs/09-native-tools.md#stage-0--replacing-the-tools). Check the assembly output, cancellation and a second launch. |
+| Can the tools hand off a complete result? | [The first native link](https://github.com/Mega-DOS/Core/blob/2cf7331558bb7003aedf11d48ccb455953cff5d5/docs/test/linker.md) ran the program before export. Aborting LD left the object available for a clean retry. [Larger images](https://github.com/Mega-DOS/Core/blob/66a844ac97b72f67fbee179480cdf50589cbf806/docs/test/tool-images.md) exercised refusal one frame short and a return to the previous program. | Repeat with named files in a [multi-file workspace](https://github.com/Mega-DOS/Design/issues/40). Track peak RAM while the old and new results coexist. |
+| Can the result do useful I/O? | [COPY on four boots](https://github.com/Mega-DOS/Core/issues/75#issuecomment-8163598789) passed empty input, all 256 byte values and a 4,101-byte transfer. A short write left 11 of 19 bytes. The monitor refused that prefix as input and a retry from the original succeeded. | Follow [one copy through the file service](#walk-one-command-through-the-system) and check which version survives a reset. |
+| Can either compiler replace LD? | [Seven cases](https://github.com/Mega-DOS/Core/blob/e81f81aaa96cdacd413554c1565f638d987ece0d/docs/test/ld-trial.md) exercise LD’s unmodified `align` function. CC ran on Q35 and the TinyCC adapter ran on the host. Guest AS and LD built both sets of programs. All fourteen results agreed with the worked answers and Clang. Both candidates stopped at includes on the complete LD source. | [Compare the COFF reader next](https://github.com/Mega-DOS/Design/issues/25#issuecomment-8169546813). [Core #76](https://github.com/Mega-DOS/Core/issues/76) tracks the common test. A rebuilt LD must link another working program. [Compiler selection](../research/compiler-comparison.md) remains open. |
 | Does every raw jump reach the entry point? | A Q35 run stopped before the jump with `STOP  GO pending interrupt`. | [Core #64](https://github.com/Mega-DOS/Core/issues/64) tracks the intermittent stop. Keep it separate from supervised execution. |
 
 ### Earlier boot evidence
@@ -38,7 +42,7 @@ Use [Wayfinder](https://github.com/Mega-DOS/Design/issues/1) to settle one compo
 | Jobs, IPC and storage | The [earlier decisions](https://github.com/Mega-DOS/Design/issues/1) cover grant identity, pinned replies, worker loss, publication and recovery. [Host storage models](../research/block-reuse.md) exercised interruption and reuse. | Concurrent kernel behavior, actual driver failure, persistence across reset and device-level power loss. Stage 0 still needs a writable workspace choice. |
 | Toolchain | [Compiler research](../research/native-compiler.md) and the [language rules](specs/06-base-languages.md) establish comparisons and proof obligations. The [C++ host link](../research/clang-coff.md) tests LP64 with Microsoft x64 calls. | Select the compiler using actual bootstrap sources. Build and run the replacement tools locally, then repeat without seeds. |
 
-**Since that baseline.** [Core #51](https://github.com/Mega-DOS/Core/issues/51) fixed refused continuation. [#52](https://github.com/Mega-DOS/Core/issues/52) records System V AMD64 and LP64 behind the UEFI adapter at `0f0e074`. All 49 Q35 scenarios passed on each OVMF pair. ArmVirt reached the serial checkpoint twice and refused the negative fixture. The temporary program marker and one-page code fixture still precede the [general image profile](specs/04-execution-abi.md#identifying-a-native-binary).
+**Since that baseline.** [Core #51](https://github.com/Mega-DOS/Core/issues/51) fixed refused continuation. [#52](https://github.com/Mega-DOS/Core/issues/52) records System V AMD64 and LP64 behind the UEFI adapter at `0f0e074`. All 49 Q35 scenarios passed on each OVMF pair at that revision. ArmVirt reached the serial checkpoint twice and refused the negative fixture. The monitor now accepts [multi-section PE32+ programs](https://github.com/Mega-DOS/Core/blob/e81f81aaa96cdacd413554c1565f638d987ece0d/monitor/docs/program.md#accepted-image). The experimental ABI identifiers remain provisional under [Design #23](https://github.com/Mega-DOS/Design/issues/23).
 
 **Independent kernel.** [Directory validation](https://github.com/Mega-DOS/Core/issues/53), [placement planning](https://github.com/Mega-DOS/Core/issues/55) and [device takeover](https://github.com/Mega-DOS/Core/issues/57) have separate evidence. The [kernel image](https://github.com/Mega-DOS/Core/issues/54), [disk boot](https://github.com/Mega-DOS/Core/issues/56), [monitor image transfer](https://github.com/Mega-DOS/Core/issues/58) and [retired-page reuse test](https://github.com/Mega-DOS/Core/issues/59) remain distinct milestones. A working raw jump alone cannot qualify image transfer.
 
@@ -139,7 +143,7 @@ Iterate on the working tools until the workstation can take over. Define the ess
 
 ## Walk one command through the system
 
-Use `copy SRC:hello.c WORK:hello.c` as an illustrative command. Keep a reader open on the destination’s old revision.
+The [running COPY experiment](https://github.com/Mega-DOS/Core/blob/66a844ac97b72f67fbee179480cdf50589cbf806/docs/test/native-copy.md) uses monitor buffers. For the future file service test, use `copy SRC:hello.c WORK:hello.c` as an illustrative DOS command. Keep a reader open on the destination’s old revision.
 
 1. Resolve the two roots in the job’s captured namespace. Identify the grants that authorize reading the source and replacing the destination. Deny the second right and check that the destination stays untouched.
 2. Request raw byte transfers. Trace the input, output and diagnostic grants. For a copy that publishes its own output, show how the file service issues the open and its nondelegable transaction directly to the program. Trace one short read and write through the file service and driver.
@@ -181,4 +185,4 @@ Ask each reviewer for a concrete sequence, the first disputed transition, who ho
 4. **Durability.** Interrupt a save after publication and before its reply. Advance the same object, replace the path, then expire the receipt. Which request can the editor prove succeeded? Which executable can the linker safely pass on? Repeat the interruption at the trial confirmation boundary with a newer publisher policy.
 5. **Independence.** Remove the original tools, generated sources and host build inputs before the second rebuild. Identify the first missing dependency, including the tool that builds the next boot image.
 
-**Next handoff.** Trace one service launch through to a verified block read. Compare it with the built-in polling probe and keep the serial round trip in the regression checks.
+**Next tests.** For the tools, build a replacement linker and use it to link a program that runs on Q35. For storage, trace one service launch through to a verified block read. Compare it with the built-in polling probe and keep the serial round trip in the regression checks.
