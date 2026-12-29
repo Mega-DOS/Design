@@ -59,6 +59,7 @@ The acceptance cases describe work to verify. Track design decisions in [Design 
 - [Scheduling priorities](research/scheduling-priorities.md) compares Linux, Windows, macOS and QNX for interactive work, audio and window composition.
 - [C coding guides](research/restricted-c-guides.md) examines candidate restrictions for the core and ways to measure memory use in userland.
 - [TinyCC or a new native C compiler?](research/native-compiler.md) compares porting effort, host self-compilation, language probes and call cycles.
+- [Comparing CC, TinyCC and Clang on x86-64](research/compiler-comparison.md) uses a [repeatable probe](scripts/probe-compiler-comparison.py) to find what each compiler needs to build our linker.
 - [Clang, C++ and AMD64 COFF](research/clang-coff.md) links a C23 caller and two C++ objects and shows where the runtime becomes necessary.
 - [Native calls, archives and kernel entry](research/abi-probes.md) compares two x86-64 calls, tests a two-CPU library and inspects the first kernel call.
 - The [ARM64 COFF and PE study](research/arm64-coff.md) traces a statically linked command from assembler output through archive lookup and image relocation.
