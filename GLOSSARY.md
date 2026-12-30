@@ -118,6 +118,10 @@ An assignment of a **capability** to a recipient with a scope, rights and lifeti
 
 A name a **process** uses for one of its live **grants**. Another process can use the same name for a different grant.
 
+**Reply token**
+
+A **service worker**’s single-use authority to answer one delivered call. It belongs to that worker, even when other workers in the same **process** share a **service endpoint**.
+
 **Launch record**
 
 The arguments, initial **handles** and **job** guarantees presented to a new **process**.
@@ -169,6 +173,10 @@ The [kernel binding](docs/specs/04-execution-abi.md#shared-targets) between one 
 **Delegation**
 
 An expressly permitted **grant** derived from another grant. Each step can narrow the **interface view**, reduce rights or shorten the lifetime. None can increase.
+
+**Revocation ancestry**
+
+The chain of **grants** whose limits still govern a **delegation**. A grant can remain part of that chain after its holder has closed the **handle** or exited.
 
 **Built-in DOS interpreter**
 

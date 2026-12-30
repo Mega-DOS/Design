@@ -603,7 +603,7 @@ Where Mega-DOS controls the active page tables, each downward-growing stack must
 
 1. Each 16-byte grant entry contains four `u32` fields in order — role, local handle, rights and flags. Initial stream roles are 1 input, 2 output and 3 diagnostics. Rights bits 0 and 1 allow read and write. The flags encode delegation and the interface view below. 10 assigns additional roles and type-specific rights. Reject unrecognized combinations.
 2. Each argument follows as a `u32` byte length and that many UTF-8 bytes, without embedded NUL or a terminator. Pad each argument with zeros to a multiple of four bytes. Supply no implicit arguments or environment.
-3. A handle is a nonzero 32-bit identifier resolved against the recipient’s live grants. Never reuse a retired value in the same process. Exhaustion must fail cleanly. Bound storage by the number of live grants. Treat the delivered rights and view as a local description. Editing that copy cannot change the grant. Recheck the live grant, scope and lifetime on every operation.
+3. A handle is a nonzero 32-bit identifier resolved against the recipient’s live grants. Never reuse a retired value in the same process. Exhaustion must fail cleanly. Bound handle table storage by live grants and reservations. Account separately for [revocation ancestry](01-jobs-and-memory.md#revocation-ancestry). Treat the delivered rights and view as a local description. Editing that copy cannot change the grant. Recheck the live grant, scope and lifetime on every operation.
 
 **Stage 0.** The [machine monitor’s `run` operation](07-microkernel-and-hal.md#running-tools-from-memory) uses this same `MDLP` record. A role can refer to a stream backed by a monitor buffer before any file service exists. The monitor resolves the name and installs a grant for that stream. The program receives a process-local handle.
 
@@ -623,6 +623,21 @@ A service may implement operations in C23 or Objective-C23. The [interface contr
 
 **A call must support up to four grants in the request and up to four in the reply, independently.** The caller chooses how many reply grants it will accept, including zero. A successful exchange delivers the reply bytes and all returned grants together. A transport failure delivers neither. A handle number in message bytes carries no authority. Request delivery and reply publication are separate atomic events. Losing a reply cannot undo work already performed by the service.
 
+### Numbering grants and replies
+
+[Design #14](https://github.com/Mega-DOS/Design/issues/14) separates two kinds of authority. Each process instance has two increasing sequences shared by all its threads. Check the full input width before lookup. Never truncate a token to a handle or accept a handle for a reply.
+
+| Value | Range, inclusive | When a number is spent |
+| --- | --- | --- |
+| A5 grant handle | `1` through `0xFFFFFFFF` (unsigned 32-bit) | When made visible in the holder, including a provisional issuer handle |
+| A6 reply token | `0x100000000` through `0xFFFFFFFFFFFFFFFF` (unsigned 64-bit) | On delivery to the receiving worker |
+
+Start at the low end. A launch may install distinct sparse handles together. After installing 11 and 12, for example, issue 13 next and leave the lower gaps unavailable. Subsequent batches take consecutive values in publication order. Publish a whole batch or none. Closing, revoking or abandoning an exposed value frees no number. Free storage when its last use ends. Never wrap, reset a live sequence or keep a list of past numbers.
+
+[Reserve capacity](07-microkernel-and-hal.md#reserving-numbers) before queueing. Reservations promise counts, without assigning values. Release unused promises. A cancelled queue entry spends no token. A call delivered without attachments consumes a token and no handle. A retirement notice consumes neither. A call that returns no grants spends none of its caller’s reserved numbers.
+
+The receive result and the reply operation carry the **full token** outside the 336-byte record and the 16-byte A5 entries. Check the running process, receiving worker and exact delivery. Tokens cannot be delegated, attached, closed as grants or used to answer a different call. Zero cannot answer any call. Keep target ID, grant identity and token distinct even if their bits coincide. A fresh process may repeat numeric values. Never import a predecessor’s table, worker state or queued work, or interpret a saved number as inherited authority. See [ADR 0017](../adr/0017-reply-tokens.md).
+
 ### Shared targets
 
 **A service grant must name a shared target.** A target binds one service endpoint instance to an opaque ID for one live object. The kernel obtains the target, effective rights and immutable interface view from the invoked grant. The caller supplies its handle and operation as before. It cannot select another target by copying an ID into the request. Keep the ID out of the A5 transfer record. Two grants to the same target can have different views, rights, lifetimes and delegation rules.
@@ -633,15 +648,15 @@ For an [atomic writable open](08-disk-and-recovery.md#d12--atomic-saves-by-defau
 
 **Proposed receive results.** Extend [07 K5](07-microkernel-and-hal.md#shared-target-lifetime) with kernel-supplied results outside the caller-controlled bytes. The receiving service knows the endpoint from its receive handle. The named results below specify order and meaning. Their x86-64 register or memory placement is open. Zero-extend 32-bit results. Preserve the user stack pointer and all registers designated as preserved by the trap ABI.
 
-| Receive outcome | Status | Reply handle | Capacity | Target | Rights | View | Grant identity | 336-byte record |
+| Receive outcome | Status | Reply token | Capacity | Target | Rights | View | Grant identity | 336-byte record |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Call | 0 | Nonzero reply handle | Reply grant capacity | Target ID | Effective rights | View | Grant identity | Request and attachments |
+| Call | 0 | Nonzero reply token | Reply grant capacity | Target ID | Effective rights | View | Grant identity | Request and attachments |
 | Last reference | 0 | 0 | 0 | Retiring target ID | 0 | 0 | 0 | All zero |
 | Failure | Status | 0 | 0 | 0 | 0 | 0 | 0 | Unchanged |
 
 In this proposal the view carries `flags & 0xffffff00` from the invoked grant. Two grants can have identical views. To bind [inspection pages](10-executive-and-dos.md#inspection-and-info) to the original grant, try a server-only opaque 64-bit identity in the last result. Keep it stable for that grant and distinct within the endpoint instance while a stale continuation could refer to it. It confers no authority. Measure its storage separately before fixing the representation.
 
-A successful receive with no reply handle is a kernel retirement notice. It grants no authority, consumes no grant slot and takes no reply. Only the kernel can produce that result. An ordinary message containing the same bytes still arrives with a reply handle. Receipt transfers cleanup to the service instance under [07 K5](07-microkernel-and-hal.md#worker-loss-and-service-teardown).
+A successful receive with no reply token is a kernel retirement notice. It grants no authority, consumes no grant slot and takes no reply. Only the kernel can produce that result. An ordinary message containing the same bytes still arrives with a reply token. Receipt transfers cleanup to the service instance under [07 K5](07-microkernel-and-hal.md#worker-loss-and-service-teardown).
 
 ### Calling a service
 
@@ -705,7 +720,7 @@ The proposed `svc #0` used `x8` for the selector, `x0–x7` and `x9–x10` for t
 | 04-L · A5–A6 | Exchange 256 bytes and four grants each way. Repeat with space for four reply grants and only one returned. Send a handle number in a payload with both grant counts zero. | The first call returns (0, 256, 4). Each vector uses at most 64 bytes. Only one output entry changes on the second call. The last exchange transfers no authority. |
 | 04-M · A6 | Request five reply slots, alias the reply bytes and grant vector, then try four valid slots with only three handles available. | Reject the invalid layouts. The capacity shortage returns (5, 0, 0). No request reaches the service or changes either output. |
 | 04-N · A5–A6 | Deliver requests through two differently authorized grants to one target and a grant to another target on the same endpoint. Put the other ID and stronger rights in the payload. | The first two receives report the same ID with their respective rights. The third has a different ID. Request bytes cannot choose either result. |
-| 04-O · A6 | Send an empty request, receive a last-reference notice, then fail a receive. Inspect the results and the record each time. | Only the notice succeeds with a zero reply handle. It delivers the retiring ID and a zeroed record. Failure leaves the record untouched. |
+| 04-O · A6 | Send an empty request, receive a last-reference notice, then fail a receive. Inspect the results and the record each time. | Only the notice succeeds with a zero reply token. It delivers the retiring ID and a zeroed record. Failure leaves the record untouched. |
 | 04-P · A6 | Request an atomic writable open with one reply slot, then two. Try to use the open to commit and to delegate the transaction. | The first request yields neither grant and retains no lock or name reservation. The second delivers both together. Only the transaction authorizes commit and it cannot be delegated. |
 | 04-Q · A5–A6 | Launch with two equal-rights grants to target 91. Repeat by request and reply. Use descriptor 1 with masks 1 and 6. Copy the second entry into ordinary request bytes on the first call. | Each delivered entry carries its own view. The receives agree on target and rights, report views 0x00010100 and 0x00060100 respectively and distinguish the two grant identities. Forged bytes change none of these results. |
 | 04-R · A6 | Terminate the service handling a call with attachments before delivery, after delivery and after reply commitment. | The receiver sees either the entire request with its grants or nothing. The caller gets status 7, 8 or the committed result respectively. Only the last case changes its reply buffers. |
@@ -729,6 +744,8 @@ The proposed `svc #0` used `x8` for the selector, `x0–x7` and `x9–x10` for t
 | 04-AJ · A2–A4 | Use the file and loaded limits exactly, then exceed each separately. Try the example on both Q35 layouts. Pin one page at `0x480000`, then only at `0x604000`. Retry the latter with a full-size image. Deny the resident copy or add a writable alias to live code. | A fitting destination succeeds if all other claims fit. The first pin blocks the example. The second costs one frame and blocks only the larger image. Reject each conflict before overwrite. Preserve the planner’s prior output on refusal. Count both sets of backing through the move. |
 | 04-AK · A2–A4 | Change only file padding, only embedded data, an in-bounds entry, or both stack fields to a different valid allocation. Change one inspector result. Retry with a stale producer identity or a modified placed page. | Padding never becomes visible. Reject changed selection, evidence or placement even when the file parses. No failed build replaces the working artifacts. Require fresh stack backing and verify the original monitor build identity on image `go`. |
 | 04-AL · A4–A5 | Encode the [path 6 example](#path-6-encoding-example) for disk and warm entry. Swap two driver identities and recipes, alter just a template byte, role, connection, stack, queue slot or final mapping. Drop one module or reuse the path 5 selection. | Accept only the independently selected plan. No substituted module, mixed selection, directory pointer or partial grant reaches user code. Each user gets only its own A5 record. |
+| 04-AM · A5–A6 | Start with two numbers left in each sequence. Cancel a queued call, cancel a delivered one and try its token against a later call. Submit a token as a handle and a handle as a token. | Only delivery spends a token. No cross-use, truncation or reuse. The later worker can answer once. Retirement notices still succeed with zero. |
+| 04-AN · A5–A6 | Reserve the last two grant numbers. Race another grant against that reservation. Return just one, then try a two-grant batch and a single grant. Abandon a separately exposed provisional handle. | Refuse overcommit with 5. Spend one on the first reply. Publish no partial batch. The single grant gets the final number. Abandonment never recycles the issuer’s value. |
 
 For 04-T, 04-W and 04-AC–AH, separate host byte checks from live evidence. For [Core #56](https://github.com/Mega-DOS/Core/issues/56) and [#58](https://github.com/Mega-DOS/Core/issues/58) on each Q35 firmware pair, inspect the actual directory, payload, reservations, device state and entry independently of serial output. Require a fresh prompt and known-block comparison on each valid path. Record changed claims, stack bounds, peak frames and the first failed check. The [existing decoder](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/microkernel/docs/handoff.md) checks directory shape and payload location only. A passing fixture cannot establish guest entry, device retirement or physical hardware behavior.
 

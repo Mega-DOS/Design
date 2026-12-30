@@ -34,6 +34,12 @@ A grant must identify a resource, its scope, the permitted operations, whether i
 - An atomic writable [open and its transaction](08-disk-and-recovery.md#d12--atomic-saves-by-default) have separate grants. Only the open can be shared, subject to its delegation permission. The transaction has one nondelegable grant. A surviving delegate still needs a live grant for every operation.
 - Read-only inspection may describe a grant. A description must convey no usable handle, private contents or authority to exercise the described rights.
 
+#### Revocation ancestry
+
+Closing a handle or exiting a process ends that holder’s access and releases its reference to the target. Keep the [revocation ancestry](07-microkernel-and-hal.md#retaining-a-grant-chain) needed by surviving descendants and outstanding uses. An ancestor retained only for this purpose holds no usable handle or reference to the open. Cancelling a job that bounds a chain invalidates the affected grants even when all intermediate holders have exited.
+
+Charge one revocation record at creation of each grant, including each delegation. Charge client work to its sponsoring job and fixed service grants to the service job. The charge lasts through the final dependency. Reserve any necessary cleanup capacity before admission and preserve outstanding charges under J5 when a job ends. A job that merely pays for work acquires no new authority.
+
 #### Sponsoring Executive work
 
 The **sponsoring job** is responsible for work the Executive undertakes on its behalf, including work across several services. Account for temporary buffers, decompression workspace, outstanding I/O, generated objects and [revision pins](08-disk-and-recovery.md#reclaiming-shared-blocks) attributable to the request. Fixed service costs remain with the Executive. Keep the existing guarantees and the rules for shared backing in J3 and J5.
@@ -148,6 +154,10 @@ Use the same rules for sponsorship, reservation, release, cancellation and inspe
 - **Distinguish a limit from a guarantee.** A limit caps use. An ordinary request below it can still fail if the shared pool is exhausted. A guarantee reserves capacity even while unused. Honor existing guarantees and apply J5 to required memory failures.
 - **Bound cumulative work where needed.** Automatic inspection of a nested archive can expand enormous amounts of data while reusing one small buffer. A limit on total expansion spans the whole request, including nested calls and queued work. Deliberate bulk copies can run in cancellable steps without a lifetime byte limit. There is no requirement to predict or meter every expensive workload.
 
+**Finite identifiers.** Count remaining [handle numbers and reply tokens](04-execution-abi.md#numbering-grants-and-replies) separately from reusable slots. Protect enough of both on every required process, including nested service calls, to reach the prompt, inspect and stop work, finish accepted operations and [drain safely](07-microkernel-and-hal.md#draining-a-service). A control operation that spends a number reduces the remaining supply. Recheck before every admission, including another inspection. A spare queue or freed table entry cannot replenish a number.
+
+**Reserve cancellation separately.** For each outstanding obligation, keep the resources needed to stop it and report the outcome available even to the last permitted cancellation. Authorize each [control operation](07-microkernel-and-hal.md#draining-a-service) against the live grant and target. An authorized inspection must leave the cancellation reserve intact. Account for accepted but unfinished requests before admitting another, including requests from the same prompt. If an inspection would take that reserve, return 5 before queueing it.
+
 **Proposed sizing rule.** For each resource an operation needs, subtract outstanding commitments and protected capacity from the total, counting each promise once. Divide the remainder by the worst-case additional cost per operation, rounding down. Use the smallest result across resources and apply the remaining job limit. Recheck and reserve the actual charges together on admission. Grow bookkeeping as needed. The [pin sizing experiment](../../research/block-reuse.md#sizing-runtime-budgets) illustrates why more RAM helps only while memory limits admission.
 
 ## Acceptance cases
@@ -173,6 +183,8 @@ Record requested and approved capacities, use, residency, swap reserved, grant l
 | 01-O · J5, J8 | Exhaust ordinary revision pins while a job is below its pin limit. Have it request a distinct pin and use its last committed ordinary page. | Refuse the pin. Supply the page. Keep capacity to cancel the job and release its holds safely. |
 | 01-P · J2, J8 | Set an expansion limit on automatic inspection. Split the work across nested readers and a queued helper. Separately copy a larger ordinary file. | All readers share one allowance. Stop inspection at the limit and unwind. The explicit copy can continue in bounded steps and remains cancellable. |
 | 01-Q · J8 | Vary modeled RAM from 16 MiB through 1 TiB and beyond. Increase demand for each resource separately, then together. Repeat with a fixed disk budget. | Usable capacity grows where RAM was limiting. Fixed storage constraints still apply. Simultaneous pressure cannot consume the resources needed for kernel and Executive operation and recovery. |
+| 01-R · J2, J4, J8 | Delegate an open through two exiting processes. Reach a job limit, the system record limit and the depth limit separately. Cancel the original job with a descendant still using the open. | Refuse excess work before publication. Cut off the chain without allocating. Preserve an independent grant and retain charges until each use ends. |
+| 01-S · J8 | Stall ordinary work, admit an inspection and try a second before and after delivery. Request cancellation while inspection is still outstanding. | A competing inspection cannot spend the required cancellation capacity. On refusal the stalled wait, pin and prior promises are unchanged. The authorized cancellation still runs. |
 
 ## Boundaries for later specifications
 
