@@ -12,7 +12,7 @@ You save `COPY.C`, start a build with the optional restricted profile and keep e
 
 **Keep the base build permanently useful.** Under [ADR 0012](../adr/0012-progressive-extension.md), the base build is an independently compilable subset of the full suite. Keep that compilation path available in a full installation. A developer should be able to build the same C23 project with modest workspace or with more expensive optimization, using the same sources, headers and [target ABI](04-execution-abi.md#comparing-x86-64-calling-conventions).
 
-Build the [native C23 compiler](#n4--choosing-the-bootstrap-compiler) so the base system can rebuild it without a host compiler or an extended tool suite. Share the driver, front ends, target descriptions, diagnostics, runtime interfaces, checks and tests across the suite wherever practical. For example, a larger optimizer can add passes after the same initial analysis. Keep the small assembly path usable on its own. Allow a different algorithm where sharing would cost too much. Keep the typed representation of each function independent of the target instruction set.
+Build the [native C23 compiler](#n4--the-native-c23-compiler) so the base system can rebuild it without a host compiler or an extended tool suite. Share the driver, front ends, target descriptions, diagnostics, runtime interfaces, checks and tests across the suite wherever practical. For example, a larger optimizer can add passes after the same initial analysis. Keep the small assembly path usable on its own. Allow a different algorithm where sharing would cost too much. Keep the typed representation of each function independent of the target instruction set.
 
 **Base independence.** From [Stage 0 replacement](#stage-0--replacing-the-tools) through the first workstation boot and both [N5 generations](#n5--proving-independence), require no C++ compiler or runtime, LLVM tools or libraries, or POSIX compatibility environment. This includes one-use generators. Check the origin of headers, tables, selected archive members and scripts. Trace every executable and service used. Implement the needed C library facilities on native interfaces. A C entry point to an LLVM library would still depend on its implementation.
 
@@ -78,7 +78,7 @@ The [02 reference machine](02-reference-machine.md#m3--physical-accounting) has 
 
 Follow [04 A1–A2](04-execution-abi.md#a1--calls-between-c-and-assembly). The single-target bootstrap uses little-endian x86-64, System V AMD64 calls, LP64, no red zone, relocatable COFF `.OBJ` files, indexed static `.LIB` archives and statically linked PE32+ `.EXE` units. Reject incompatible ABIs even when the machine tags match. Check the disk loader's firmware adapter and its native kernel transfer separately.
 
-**Assembly first.** The first native C compiler must emit x86-64 assembly text. The same assembler handles compiler output and hand-written sources. It owns instruction encoding, relocations and COFF emission. Both compiler candidates in N4 must demonstrate this path.
+**Assembly first.** Both the Stage 0 compiler and the [native C23 compiler](#n4--the-native-c23-compiler) must emit symbolic x86-64 assembly. The same assembler handles compiler output and hand-written sources. It owns instruction encoding, relocations and COFF emission.
 
 ```text
 COPY.C    → compiler → COPY.ASM → assembler → COPY.OBJ ─┐
@@ -278,22 +278,26 @@ Every stack in a restricted build must have an explicit, positive budget in byte
 
 For example, a worker has a 4,096-byte budget on a machine with 4 KiB pages. A change raises its proven requirement from 3,840 to 4,144 bytes. The link fails by 48 bytes. Raising the budget to 4,144 would charge one more page per worker. Four such workers would need another 16 KiB of committed capacity, all resident if those stacks must stay in RAM.
 
-## N4 · Choosing the bootstrap compiler
+<a name="n4--choosing-the-bootstrap-compiler"></a>
 
-[Design #25](https://github.com/Mega-DOS/Design/issues/25#issuecomment-8203223815) selected a new native C23 compiler. Keep the bounded Stage 0 compiler available to build its successor. Maintain the bootstrap path and its correctness tests. Add language support to the [new compiler](https://github.com/Mega-DOS/Buildchain/issues/20). Apply [06 C7](06-base-languages.md#c7--enforcement-and-compiler-selection) and [ADR 0002](../adr/0002-restricted-c.md) to each target.
+## N4 · The native C23 compiler
+
+[Design #25](https://github.com/Mega-DOS/Design/issues/25#issuecomment-8203223815) selected a new native C23 compiler. Maintain the bounded Stage 0 compiler and its correctness tests. Add language support to the [native C23 compiler](https://github.com/Mega-DOS/Buildchain/issues/20). Apply [06 C7](06-base-languages.md#c7--enforcement-and-compiler-selection) and [ADR 0002](../adr/0002-restricted-c.md) to each target.
+
+**Which compiler must rebuild itself?** [Stage 0](#stage-0--replacing-the-tools) must reproduce its own tools. Use its compiler to build the first native C23 compiler. Have the new compiler rebuild itself, then repeat with the Stage 0 compiler and earlier intermediates unavailable. Under [ADR 0008](../adr/0008-bootstrap-handoff.md#what-counts-as-a-boot), both [Stage 1 generations](#n5--proving-independence) must reproduce the native C23 compiler and all required support. Keep the retired Stage 0 compiler out of both builds. Stage 1 has no obligation to reproduce it.
 
 Separate preprocessing, declarations and type checking from instruction selection. Lower each function through a typed intermediate representation. Reclaim its working storage after emission and retain the declarations needed by later functions. Record possible source calls before optimization, then account separately for generated helpers, stack frames and target roles.
 
-The [TinyCC study](../../research/native-compiler.md) and [compiler comparison](../../research/compiler-comparison.md) describe the alternatives. Use Clang and TinyCC as independent references on matching inputs. A native rebuild must work without either one. Keep the same target, sources, required diagnostics and available memory when comparing implementations. A compiler may use recursive descent, callbacks and a heap.
+The [TinyCC study](../../research/native-compiler.md) and [compiler comparison](../../research/compiler-comparison.md) describe the alternatives. Use Clang and TinyCC as independent references on matching inputs. Compare results with independently derived expectations. Keep the same target, sources, required diagnostics and available memory when comparing implementations. Record where a reference cannot run a case. A native rebuild must work without either reference. A compiler may use recursive descent, callbacks and a heap.
 
 Measure the compiler before the DOS shell exists. Repeat the checks with an example command and an Executive service as those components become available. Record the changes required to meet P1 and the measurements that justified them.
 
-| Evidence | Record for each candidate |
+| Evidence | What to record for the native build |
 | --- | --- |
 | Language | C23 facilities implemented, support for any required Objective-C inputs, gaps, target choices, implementation limits and required inputs blocked by each gap. Apply [ADR 0002](../adr/0002-restricted-c.md) before proposing any new source restriction. |
 | Tools and outputs | Compiler and checker sizes, emitted code and data, linked runtime helpers, intermediate bytes written and read, and peak scratch space. |
 | Workstation | Peak RAM use, outstanding commitments, reserved swap, peak swap use and paging traffic at each stage, including any overlap between processes. Record elapsed time, editor response and cancellation under load. |
-| Independence | Which tools, libraries, generated inputs and checks each generation rebuilt locally. Identify every remaining dependency on an earlier generation or another machine. |
+| Independence | Which tools, libraries, generated inputs and checks each generation rebuilt locally. Record any changes needed to compile the tools’ own sources. Identify every remaining dependency on an earlier generation or another machine. |
 
 ## N5 · Proving independence
 
@@ -324,7 +328,7 @@ Apply the restricted profile to the call-graph and stack-proof fixtures unless a
 | 09-A · N1–N2 | Build the saved command with all optional memory denied. Continue typing, inspect the job at the prompt and run the result. | The command uses the saved input. The editor retains unsaved text. Report peak RAM, scratch space and input response. |
 | 09-B · N1, N3 | Cancel the build before publication, then repeat with the checker out of workspace. | The previous executable still runs. No draft becomes visible. Derived grants expire when the job ends. |
 | 09-C · N2–N3 | Link the example with an incompatible ABI, a missing assembly target description and a cycle in separate runs. Then leave the cyclic member unselected and supply a valid definition. | Identify each failure before publication, including the path for the cycle. The valid selection links and runs without the archive present. |
-| 09-D · N3–N4 | Compile `sum_bytes` as ordinary C and in a restricted build with each candidate. Repeat at every supported optimization level. | The ordinary build accepts the source. The restricted build diagnoses the self-call even if optimization would remove it. Record an implementation gap if a candidate cannot perform the test. |
+| 09-D · N3–N4 | Compile `sum_bytes` as ordinary C and in a restricted build with the native C23 compiler. Repeat at every supported optimization level and with any extended compiler used for restricted builds. | The ordinary build accepts the source. The restricted build diagnoses the self-call even if optimization would remove it. Record any unsupported case as an implementation gap. Both cases must pass. |
 | 09-E · N4–N5 | Run both offline builds from clean work areas. Repeat mandatory negative cases in each generation. | Both generations build and boot within the limit. The second uses only replacement tools. Report any missing language features and actual dependencies. |
 | 09-F · N1–N3 | Exit the compiler after saving assembly. Assemble that revision, archive a callee and link with the compiler absent. Inspect the object, archive member and executable. | The assembler needs no compiler memory. Call records survive archiving and reach the checker. The executable contains no `.mdcall` section. |
 | 09-G · N2–N3 | Use the same symbol indexes in two objects with opposite call directions. Remove the reverse branch but keep its source declaration. Then try a declared leaf, a missing record and an undeclared call in separate runs. | Report the cycle through the selected member even without the reverse instruction. Accept a genuine leaf. Reject incomplete descriptions and undeclared transfers. |

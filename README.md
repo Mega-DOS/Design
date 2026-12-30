@@ -23,7 +23,7 @@ Read the [Mega-DOS specifications and architecture decisions](https://mega-dos.d
 
 Start with [the glossary](GLOSSARY.md) and the three foundations, 01–03. The execution ABI and boot policy can then be reviewed in parallel. They meet when the loader hands the selected image to the microkernel.
 
-The [implementation review](docs/first-run-review.md#where-we-stand) tracks measured results, open tickets and the next boot test. The [compiler decision](docs/specs/09-native-tools.md#n4--choosing-the-bootstrap-compiler) explains why the project keeps two C compilers. Follow the [first run](docs/first-run-review.md#what-counts-as-a-first-run) from the serial monitor through both self-hosting tests.
+The [implementation review](docs/first-run-review.md#where-we-stand) tracks measured results, open tickets and the next boot test. The [compiler decision](docs/specs/09-native-tools.md#n4--the-native-c23-compiler) explains why the project keeps two C compilers. Follow the [first run](docs/first-run-review.md#what-counts-as-a-first-run) from the serial monitor through both self-hosting tests.
 
 | Draft | Question it answers | Informs |
 | --- | --- | --- |

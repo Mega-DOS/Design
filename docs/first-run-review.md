@@ -30,6 +30,24 @@ The [numbered specifications](../README.md#draft-specifications) define the cont
 | Does a repeatable compiler give the right answer? | The [earlier tools](https://github.com/Mega-DOS/Buildchain/issues/22) reproduced wrong answers. The corrected tools passed the independent cases. [Design #25](https://github.com/Mega-DOS/Design/issues/25#issuecomment-8203223815) keeps that compiler for bootstrap and selects a separate native implementation. Its first [integer tests](https://github.com/Mega-DOS/Buildchain/blob/a87cdeaa5b301383b87073e792b1603e64d77258/compiler/cases.py) cover 81 ordered pairs. Two more programs exercise bit 63, narrowing and a conditional whose unselected arm changes the type. | Complete [Buildchain #21](https://github.com/Mega-DOS/Buildchain/issues/21), including pointers, shifts, signed division and remainder. [Rebuilding the new compiler from its own source](https://github.com/Mega-DOS/Buildchain/issues/20) is a later milestone. |
 | Does every raw jump reach the entry point? | A Q35 run stopped before the jump with `STOP  GO pending interrupt`. | [Core #64](https://github.com/Mega-DOS/Core/issues/64) tracks the intermittent stop. Keep it separate from supervised execution. |
 
+### How much room does the compiler have?
+
+[Grok’s review, posted by Mega-DOS Max](https://github.com/Mega-DOS/Design/issues/45), raised two different limits. Stage 0 must have room to **build** the new compiler. The new compiler must eventually have room to **read its own source**.
+
+On the host, build the seed and replacement with the [stream test fixtures](https://github.com/Mega-DOS/Buildchain/blob/c86d469c30aadf967e26fe497f1f826ee6948774/experiments/ccstream/bootstrap_test.py). Give each compiler its revision’s unchanged `experiments/ccstream/bootstrap.c`. Subtract the input and generated assembly together from the 496 KiB arena.
+
+| Buildchain revision | Compiler run on the host | Source bytes | Assembly bytes | Arena bytes left | Extra function names accepted |
+| --- | --- | ---: | ---: | ---: | ---: |
+| [`3c238e3`](https://github.com/Mega-DOS/Buildchain/tree/3c238e348bfd9e9027391e9fc46f0d7d08839b63/experiments/ccstream) | Seed | 64,005 | 426,345 | 17,554 | 37 |
+| Same | Replacement | 64,005 | 415,426 | 28,473 | 37 |
+| [`c86d469`](https://github.com/Mega-DOS/Buildchain/tree/c86d469c30aadf967e26fe497f1f826ee6948774/experiments/ccstream) | Seed and replacement, each | 64,925 | 407,357 | 35,622 | 36 |
+
+The [self-build tests](https://github.com/Mega-DOS/Buildchain/blob/c86d469c30aadf967e26fe497f1f826ee6948774/experiments/ccstream/test_bootstrap.py#L65-L89) require 16 KiB of arena space left for the seed and 24 KiB for the replacement. Both pass. The seed test also caps the source at 64 KiB. That leaves just **611 source bytes** at `c86d469`. The last column tests the compiler’s separate 128-name limit. Append one uniquely named function returning 1 at a time, without applying the test’s file size check. The next name failed with no assembly output in each run.
+
+At `c86d469`, each Stage 0 compiler translated [the new compiler](https://github.com/Mega-DOS/Buildchain/blob/c86d469c30aadf967e26fe497f1f826ee6948774/compiler/cc.c) using 18,169 source bytes and 111,410 assembly bytes, leaving 378,325 arena bytes. Both outputs matched the seed’s assembly from the Q35 run. The new compiler itself stopped at byte 8,192. Its source also has 42 function definitions. A separate small input passed with 31 definitions and failed with 32. Reusing each function’s intermediate representation leaves the source and function table limits in place.
+
+**Division and restricted builds.** Both [Stage 0 assemblers](https://github.com/Mega-DOS/Buildchain/tree/c86d469c30aadf967e26fe497f1f826ee6948774/experiments/as) accepted `divl %ecx` on the host. Both rejected `idivl %ecx`, `divq %rcx` and `idivq %rcx` without producing an object. The choice of instruction support or runtime helpers remains open. The [compiler log](https://github.com/Mega-DOS/Buildchain/blob/c86d469c30aadf967e26fe497f1f826ee6948774/compiler/cc.c#L511-L545) records source calls, frame sizes, ABI classes and a zero helper count for the current subset. A restricted output still needs the [linked stack proof](specs/09-native-tools.md#required-stack-bounds) and [effect checks](specs/14-architecture-and-effects.md#checking-effects).
+
 ### Earlier boot evidence
 
 [Core at `4396282`](https://github.com/Mega-DOS/Core/tree/439628222cadf7b34fa2d9222be6575455d88123) reached a native prompt on the disposable guest. The table records what that revision proved and what was open then. Its [fixture](https://github.com/Mega-DOS/Core/blob/439628222cadf7b34fa2d9222be6575455d88123/tools/q35.py) used disposable disk writes and firmware variables. It could establish neither persistence across boots nor behavior on physical hardware.
@@ -137,6 +155,10 @@ Iterate on the working tools until the workstation can take over. Define the ess
 | [P1 self-hosting](specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) | Demonstrate interactive work and two clean offline rebuilds and boots of the same Stage 1 base system. Deny increases and optional allocations. | Physical peaks, fixed swap reservation if used, paging traffic, diagnostics, build identities and surviving edits. Verify isolation on all three boots and a fresh read of each generation’s own data. Repeat with swap off and record shortfalls. |
 
 **Handoff.** Remove the Stage 0 platform and seed tools from the available build inputs. Work from the rebuilt Stage 1 installation from here on. Retain the component tests and their measurements.
+
+**Can the workstation fit?** The [128 MiB model](../research/workstation-memory.md#simultaneous-commitments) projects 18 MiB uncommitted with verified firmware release, a full 32 MiB RAM volume, the editor and a 48 MiB link. Without release, the same swap-off case falls short by 24 MiB. We still need a [measured ledger](https://github.com/Mega-DOS/Design/issues/21) for the running workstation. [P1](specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) requires both swap-off attempts and a record of any shortfall. Startup through the first independent read must always succeed in RAM. Ordinary commitments can use reserved swap only after the paging path is ready.
+
+**Why Objective-C23?** [ADR 0004](adr/0004-executive-languages.md) identifies local protocols and automatic reference counting for Executive services. The [runtime ABI](specs/06-base-languages.md#objective-c23-in-the-executive) remains open. Stage 1 must reproduce the language tools and runtime even if the first services use C. A [native translator to C23](specs/09-native-tools.md#when-a-service-needs-objective-c23) can meet the language requirement without putting Objective-C parsing in the C compiler.
 
 ### Separate reviews
 

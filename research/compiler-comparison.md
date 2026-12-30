@@ -2,11 +2,11 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
-**Decision update, 30 December 2026.** [Design #25](https://github.com/Mega-DOS/Design/issues/25#issuecomment-8203223815) selected a separate native C23 compiler. See [09 N4](../docs/specs/09-native-tools.md#n4--choosing-the-bootstrap-compiler) for the decision and [the implementation review](../docs/first-run-review.md#where-we-stand) for results. The original comparison follows.
+**Decision update, 30 December 2026.** [Design #25](https://github.com/Mega-DOS/Design/issues/25#issuecomment-8203223815) selected a separate native C23 compiler. See [09 N4](../docs/specs/09-native-tools.md#n4--the-native-c23-compiler) for the decision and [the implementation review](../docs/first-run-review.md#where-we-stand) for results. The original comparison follows.
 
 **Working assessment for [Design #25](https://github.com/Mega-DOS/Design/issues/25), 28 December 2026.** The first program that will help us choose between the compilers is probably the linker. Can the candidate translate [LD’s 14,736 bytes of C](https://github.com/Mega-DOS/Buildchain/blob/629a3e7497f09ce7750b04c66dd0ea613ddfbdc8/experiments/ld/ld.c) into assembly our assembler accepts? Can the resulting LD link a second program that actually runs?
 
-Give our compiler and TinyCC the [agreed engineer-week each](../docs/specs/09-native-tools.md#n4--choosing-the-bootstrap-compiler). Include Clang in the same tests from the first day. Measure a reduced LLVM build separately and try one useful part in C. Keep the decision open until we see what each approach needs to rebuild itself.
+Give our compiler and TinyCC the [agreed engineer-week each](https://github.com/Mega-DOS/Design/blob/a24a6745263a66bca04c44ccc83dc7f3e3178d64/docs/specs/09-native-tools.md#n4--choosing-the-bootstrap-compiler). Include Clang in the same tests from the first day. Measure a reduced LLVM build separately and try one useful part in C. Keep the decision open until we see what each approach needs to rebuild itself.
 
 ## The starting line
 
