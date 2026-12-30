@@ -16,6 +16,7 @@ INSTALLED = 128 * MIB
 FIRMWARE = 49 * MIB  # Before takeover or without verified frame release.
 AFTER_RELEASE = 7 * MIB  # Round the 1,749 non-image frames up. Includes low RAM.
 VOLUME_LIMIT = 32 * MIB
+OFFLINE_SWAP_LIMIT = 32 * MIB  # P1, usable backing across all jobs.
 KERNEL = (4 + 2 + 1 + 1) * MIB  # Resident image, metadata, tables, emergency.
 PAGER = 2 * MIB
 DRIVER = MIB // 2
@@ -159,16 +160,23 @@ def after_takeover(early):
     show("First workstation build", replace(workspace, jobs=early.jobs + (command, full)))
     show("Pager probe", probe)
     success = dict(read_ok=True, reserved=True, round_trip_ok=True)
-    assert early.after_probe(16 * MIB, **success).swap == 0
+    assert early.after_probe(OFFLINE_SWAP_LIMIT, **success).swap == 0
     for missing in success:
-        assert probe.after_probe(16 * MIB, **{**success, missing: False}).swap == 0
-    for ready in (probe, probe.after_probe(16 * MIB, **success)):
+        assert probe.after_probe(OFFLINE_SWAP_LIMIT, **{**success, missing: False}).swap == 0
+    for capacity in (0, 16 * MIB, OFFLINE_SWAP_LIMIT):
+        ready = probe.after_probe(capacity, **success)
+        assert ready.swap == capacity
         print(f"Stage 1 with {ready.swap // MIB} MiB of usable swap")
         prompt = replace(ready, jobs=early.jobs + (command,))
         editing = replace(prompt, jobs=prompt.jobs + (editor,))
         show("Protected prompt", prompt)
-        show("Interactive build", replace(editing, jobs=editing.jobs + (tools,)))
-        show("Offline compile or link", replace(prompt, jobs=prompt.jobs + (full,)))
+        if not ready.swap:
+            interactive = replace(editing, jobs=editing.jobs + (tools,))
+            show("Interactive build", interactive)
+            assert interactive.backing == (66 if ready.withheld == AFTER_RELEASE else 24) * MIB
+        offline = replace(prompt, jobs=prompt.jobs + (full,))
+        show("Offline compile or link", offline)
+        assert offline.backing == (54 if ready.withheld == AFTER_RELEASE else 12) * MIB + capacity
         link = replace(editing, jobs=editing.jobs + (full,))
         show("Link with editor open", link)
         assert link.backing == (50 if ready.withheld == AFTER_RELEASE else 8) * MIB + ready.swap
@@ -178,15 +186,19 @@ def after_takeover(early):
         growth = min(VOLUME_LIMIT, link.backing)
         assert replace(link, volume=growth).fits()
         assert not replace(link, volume=growth + 1).fits()
-        if ready.withheld == AFTER_RELEASE:
-            filled = replace(link, volume=VOLUME_LIMIT)
+        filled = replace(link, volume=VOLUME_LIMIT)
+        expected = (18 if ready.withheld == AFTER_RELEASE else -24) * MIB + capacity
+        assert filled.backing == expected
+        assert filled.fits() == (expected >= 0)
+        if filled.fits():
             show("Link + editor + full RAM:", filled)
-            assert filled.backing == 18 * MIB + ready.swap
-            if not ready.swap:
-                # How much could still be withheld with both commitments?
-                edge = replace(filled, withheld=25 * MIB)
-                assert edge.fits() and edge.backing == 0
-                assert not replace(edge, withheld=edge.withheld + 1).fits()
+        else:
+            print("Link + editor + full RAM: short by", -filled.backing, "frames")
+        if not capacity:
+            # How much could still be withheld with both commitments?
+            edge = replace(filled, withheld=25 * MIB)
+            assert edge.fits() and edge.backing == 0
+            assert not replace(edge, withheld=edge.withheld + 1).fits()
         pressure(editing)
 
 
@@ -196,7 +208,9 @@ def pressure(session):
     preferred = session.admit(16 * MIB, 80 * MIB)
     assert preferred.approved == min(80 * MIB, session.backing)
     show("80 MiB preference", replace(session, jobs=session.jobs + (replace(preferred, pinned=64),)))
-    build = session.admit(16 * MIB, INSTALLED)
+    # At the offline ceiling, backing can exceed installed RAM.
+    preference = INSTALLED + OFFLINE_SWAP_LIMIT
+    build = session.admit(16 * MIB, preference)
     assert build.approved == (98 if session.withheld == AFTER_RELEASE else 56) * MIB + session.swap
     busy = replace(session, jobs=session.jobs + (replace(build, pinned=64),))
     show("Largest build", busy)
@@ -214,11 +228,11 @@ def pressure(session):
     draining = replace(session, transient=session.transient + 64)
     show("Awaiting device retirement", draining)
     assert draining.backing + 64 == session.backing
-    assert draining.admit(16 * MIB, INSTALLED).approved == build.approved - 64
+    assert draining.admit(16 * MIB, preference).approved == build.approved - 64
     show("After retirement", session)
-    assert session.admit(16 * MIB, INSTALLED) == build
+    assert session.admit(16 * MIB, preference) == build
     filled = replace(session, volume=VOLUME_LIMIT)
-    limit = filled.admit(16 * MIB, INSTALLED)
+    limit = filled.admit(16 * MIB, preference)
     assert limit.approved == build.approved - VOLUME_LIMIT
     assert filled.admit(16 * MIB, 48 * MIB).approved == min(48 * MIB, limit.approved)
     print("Build limit with full RAM:", limit.approved, "frames")

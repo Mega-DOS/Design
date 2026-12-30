@@ -490,7 +490,7 @@ A behavior the tools track from an operation through the paths that can invoke i
 
 **Reference machine**
 
-The target on which Mega-DOS must demonstrate an interactive workstation and complete offline self-hosting within a fixed physical memory budget. [02 M2](docs/specs/02-reference-machine.md#m2--x86-64-reference-configuration) defines the current machine. [P1](docs/specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) permits **reserved swap** after storage startup and requires a comparison run with swap disabled.
+The target on which Mega-DOS must demonstrate an interactive workstation and complete offline self-hosting within a fixed physical memory budget. [02 M2](docs/specs/02-reference-machine.md#m2--x86-64-reference-configuration) defines the current machine. [P1](docs/specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) requires interactive work without swap and caps **reserved swap** for offline rebuilds.
 
 **Bootstrap system**
 

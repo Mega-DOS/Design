@@ -127,7 +127,9 @@ Purging a buffer inside an ordinary guarantee must leave the full guarantee avai
 
 #### Enabling reserved swap
 
-Every boot starts with RAM alone. [Stage 0](02-reference-machine.md#stage-0--self-hosting-tools) stays resident throughout. From Stage 1 onward, after the first independent storage read, the system may add reserved swap from the [VM dataset](08-disk-and-recovery.md#vm-dataset) once the [resident paging path](07-microkernel-and-hal.md#k3--memory-and-authority) is ready. [P1](02-reference-machine.md#p1--two-workloads-to-demonstrate) permits this during self-hosting. Existing grants stay unchanged until a job requests an increase.
+Every boot starts with RAM alone. [Stage 0](02-reference-machine.md#stage-0--self-hosting-tools) stays resident throughout. From Stage 1 onward, after the first independent storage read, the system may add reserved swap from the [VM dataset](08-disk-and-recovery.md#vm-dataset) once the [resident paging path](07-microkernel-and-hal.md#k3--memory-and-authority) is ready. Existing grants stay unchanged until a job requests an increase.
+
+For [P1](02-reference-machine.md#p1--two-workloads-to-demonstrate), use `S = 0` throughout interactive work. Only the offline rebuilds may use the declared allowance. Apply the ceiling once across all jobs. Space reserved on disk contributes nothing to admission while swap is disabled.
 
 Apply J5 to the same ordinary allocations with swap enabled. Reserve backing for at least the portion of total commitments that exceeds available RAM. An evicted page releases a frame and stays charged. A reserved virtual address alone supplies no backing. Compare [Windows virtual address reservation and commitment](https://learn.microsoft.com/en-us/windows/win32/api/memoryapi/nf-memoryapi-virtualalloc) and [Linux commitment accounting](https://docs.kernel.org/mm/overcommit-accounting.html).
 

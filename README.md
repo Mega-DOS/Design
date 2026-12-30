@@ -11,7 +11,7 @@ Read the [Mega-DOS specifications and architecture decisions](https://mega-dos.d
 | Stage | What counts |
 | --- | --- |
 | [0 · Self-hosting tools](docs/first-run-review.md#what-counts-as-a-first-run) | Use a serial monitor on the HAL and microkernel. Read and write files. Replace the C compiler, assembler and linker. Use them to [build and boot the first workstation](docs/specs/09-native-tools.md#building-the-first-workstation) on Mega-DOS. |
-| [1 · Self-hosting DOS](docs/specs/02-reference-machine.md#from-the-bootstrap-system-to-stage-1) | Work at a protected prompt, edit, build and run programs. Rebuild and boot the whole base system twice offline. Continue development here without Stage 0. |
+| [1 · Self-hosting DOS](docs/specs/02-reference-machine.md#from-the-bootstrap-system-to-stage-1) | Edit, build and run programs without swap. Rebuild and boot the whole base system twice offline under the [P1 swap ceiling](docs/specs/02-reference-machine.md#p1--two-workloads-to-demonstrate). Continue development here without Stage 0. |
 | [2 · Complete text system](docs/future-goals.md#stage-2--complete-text-system) | Improve the shell and utilities. Add the installer, object browsers and a reusable TUI library. |
 | [3 · First windows](docs/future-goals.md#stage-3--first-windows) | Open several independent prompts using a basic GUI library and a minimal window manager. |
 | [4 · Full window system](docs/future-goals.md#stage-4--full-window-system) | Finish the GUI and windowing facilities. Plan desktop services. |
@@ -23,7 +23,7 @@ Read the [Mega-DOS specifications and architecture decisions](https://mega-dos.d
 
 Start with [the glossary](GLOSSARY.md) and the three foundations, 01–03. The execution ABI and boot policy can then be reviewed in parallel. They meet when the loader hands the selected image to the microkernel.
 
-The [implementation review](docs/first-run-review.md#where-we-stand) tracks measured results, open tickets and the next boot test. The [compiler decision](docs/specs/09-native-tools.md#n4--the-native-c23-compiler) explains why the project keeps two C compilers. Follow the [first run](docs/first-run-review.md#what-counts-as-a-first-run) from the serial monitor through both self-hosting tests.
+The [implementation review](docs/first-run-review.md#where-we-stand) tracks measured results, open tickets and the next boot test. The [compiler decision](docs/specs/09-native-tools.md#n4--the-native-c23-compiler) explains how the native C23 compiler takes over from the Stage 0 compiler. Follow the [first run](docs/first-run-review.md#what-counts-as-a-first-run) from the serial monitor through both self-hosting tests.
 
 | Draft | Question it answers | Informs |
 | --- | --- | --- |
@@ -64,6 +64,7 @@ The acceptance cases describe work to verify. Track design decisions in [Design 
 - [Native calls, archives and kernel entry](research/abi-probes.md) compares two x86-64 calls, tests a two-CPU library and inspects the first kernel call.
 - The [ARM64 COFF and PE study](research/arm64-coff.md) traces a statically linked command from assembler output through archive lookup and image relocation.
 - [Objective-C runtime](research/objc-runtime.md) compares fixed dispatch tables, manual ownership and ARC on AArch64, including two experiments with iterative destruction.
+- [A read-only ZIP directory](docs/specs/10-executive-and-dos.md#a-read-only-zip-directory) defines the first planned comparison of C23 and Objective-C23 implementations of one Executive service.
 - [Inspection without Foundation](scripts/probe-base/README.md) checks one shared header with a C23 client and an Objective-C service.
 - [Kernel state for open files](research/open-grants.md) compares two grant layouts and tests when the file service can release an open.
 - [Swift inspection experiment](scripts/probe-inspection/README.md) exercises the same inspection contract via C and an Objective-C proxy.

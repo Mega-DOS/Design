@@ -106,7 +106,7 @@ The [JPEG and TIFF identifiers](https://developer.apple.com/library/archive/docu
 
 An access method can answer three questions about a typed stream. What properties describe it? What other streams can I open? What children can I browse? A child can have its own typed main stream, so the same operations apply again.
 
-Consider a single file named `TOOLS.ZIP`. Opening its main stream yields the original archive bytes. Opening its directory view lets a directory tool list members and open one by name. The ZIP remains a plain file on disk. A directory view does not require a second copy of its contents.
+Consider a single file named `TOOLS.ZIP`. Opening its main stream yields the original archive bytes. Opening its directory view lets a directory tool list members and open one by name. The ZIP remains a plain file on disk. The [first Executive service comparison](10-executive-and-dos.md#a-read-only-zip-directory) exercises this view without extracting a second copy.
 
 [ADR 0013](../adr/0013-coherent-representations.md) applies the same rule to a portable executable. Keep its exact packed main stream. Metadata can expose the target directory, slices and their resources without duplicating the payload. Bind the index and each active image to the revision they describe. A later page fault must use the same validated bytes even after another writer replaces the file. Installation produces a [separate application](../future-goals.md#local-installation-and-optimization).
 

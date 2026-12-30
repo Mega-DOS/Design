@@ -64,7 +64,7 @@ Both approaches can occupy a service for a long time. Measure worst-case delay t
 - For selected critical services, check that the actual link passes C6. The current rule rejects recursive call paths even with a known depth limit.
 - Keep [grants and opens](../docs/specs/10-executive-and-dos.md#opens-and-delegation) independent of local reference counts. Destroying a wrapper can relinquish a handle. Only an explicit, authorized operation may publish a draft under [08 D12](../docs/specs/08-disk-and-recovery.md#d12--atomic-saves-by-default).
 
-Compare runtime implementations on the same working service. Include linked code, class data, allocator overhead, reference counts, peak live objects, native translation cost and the deepest cleanup path on the 16 MiB workstation.
+Use the [read-only ZIP directory](../docs/specs/10-executive-and-dos.md#a-read-only-zip-directory) for the first comparison with C23 on the [reference workstation](../docs/specs/02-reference-machine.md#m2--x86-64-reference-configuration). For each runtime include linked helpers, class data, allocator overhead, reference counts, peak live objects, native translation cost and the deepest cleanup path. Check that a failed enumerator releases its view exactly once while another enumerator keeps reading.
 
 ## Reproduce on macOS with Xcode
 

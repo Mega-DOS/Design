@@ -18,6 +18,8 @@ Reuse the native object, tree and transaction code as it becomes available. The 
 
 **Permanent** describes support in the operating system. Each new `RAM:` starts empty unless the user loads saved work. It is useful for build products and ordinary scratch files long after bootstrapping.
 
+[P1](02-reference-machine.md#p1--two-workloads-to-demonstrate) starts each acceptance workload with an empty volume. Its separate pressure test checks that a build and published RAM files can never claim the same backing.
+
 - Grow on allocation and shrink as soon as storage can be reclaimed. **32 MiB is the ceiling on the reference machine**, including metadata. Do not reserve 32 MiB at boot. Allow a smaller limit and an explicit minimum if needed. Account for actual resident frames in the machine budget.
 - Keep the contents resident. Never swap them, silently spill them to disk or discard a published file under pressure. A full volume or insufficient available RAM can stop growth below its limit. Reject the edit cleanly and leave the previous publication readable.
 - Give the volume its own accounting lifetime. Charge a requesting job for sponsored work under [J2](01-jobs-and-memory.md#sponsoring-executive-work). Account for the transfer into volume ownership without losing or double-counting the charge. Client exit releases private drafts. A reader, another root or a clone can still hold shared pages after deletion.

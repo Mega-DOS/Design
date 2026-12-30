@@ -12,7 +12,7 @@ Mega-DOS targets C23 and admits Objective-C23 in the Executive. A compiler may t
 
 **Language availability.** In Stage 0 implement the C23 features needed to write the HAL, microkernel and native tools well. Add features as real sources require them. Bootstrap each addition with sources the installed tools can already translate. An unimplemented feature is a development gap under [ADR 0002](../adr/0002-restricted-c.md). Record it separately from deliberate restrictions.
 
-Stage 1 targets the full C23 and Objective-C23 languages. Supply the translator or front end, ARC and the runtime support needed to exercise them. Test language coverage separately from the ability to compile the current sources. The extent of the hosted libraries and frameworks is a separate decision. [ADR 0004](../adr/0004-executive-languages.md) permits the Executive to use either language.
+Stage 1 requires native C23 and Objective-C23 development even if every required service uses C23. [Both generations](09-native-tools.md#when-a-service-needs-objective-c23) must rebuild the language tools, ARC support and runtime. Test full language coverage separately from the ability to compile the current sources. The extent of the hosted libraries and frameworks is a separate decision. [ADR 0004](../adr/0004-executive-languages.md) permits the Executive to use either language.
 
 Use restricted C23 for the HAL and microkernel, with x86-64 assembly where needed. Keep privileged preprocessing simple. Prefer typed constants and functions over macros that hide control flow or evaluate arguments repeatedly. Full C23 preprocessing is available. Direct and indirect recursion are forbidden in privileged code, even if a depth limit appears obvious.
 
@@ -89,6 +89,8 @@ A service can use an [Objective-C protocol](https://developer.apple.com/library/
 **Naming preference.** Prefer descriptive names such as `FileOpen`, `StreamSlice` and `Readable` without a mandatory two-letter prefix. Resolve conflicting definitions within the same service at build time. Independent processes may reuse names.
 
 **Automatic reference counting (ARC).** Executive Objective-C23 code must use ARC for local instance ownership. Define ownership at calls and returns. Preserve the new value before releasing the old one on strong replacement, including self-assignment. Clean up on failure as well as success. Avoid or explicitly break strong cycles. No tracing collector is required. Local cleanup may drop a handle. Only an explicit, authorized operation may publish edits under [08 D12](08-disk-and-recovery.md#d12--atomic-saves-by-default).
+
+The [read-only ZIP service trial](10-executive-and-dos.md#a-read-only-zip-directory) tests this boundary. Two enumerators can retain the same archive view. Releasing one must leave the other usable under its own grant.
 
 ### Dynamic dispatch and method replacement
 
@@ -274,7 +276,7 @@ The A3 firmware adapter needs to call services supplied at boot. Expose each suc
 | All running code | Validate inputs, check allocation and operation results, preserve ownership and handle exhaustion. Exercise these paths with malformed data and injected failures. |
 | Supplementary production analysis | Cross-check the native stack bounds against observed usage. Examine loop progress, arithmetic, concurrency and references retained after arena reset. Run more expensive tests on larger machines. |
 
-Both offline generations must enforce every check applicable to the output. A userland checker may recurse internally while rejecting recursion in a microkernel input. Missing inputs, skipped checks or exhaustion during checking must fail the build and preserve the last working output. The tools may use bounded memory and temporary disk files. The entire [02 P1](02-reference-machine.md#p1--two-workloads-to-demonstrate) workstation shares **128 MiB of physical RAM**. Reserved swap may supply additional backing after storage startup.
+Both offline generations must enforce every check applicable to the output. A userland checker may recurse internally while rejecting recursion in a microkernel input. Missing inputs, skipped checks or exhaustion during checking must fail the build and preserve the last working output. The tools may use bounded memory and temporary disk files. Charge the entire workstation against the [P1 budget for the workload](02-reference-machine.md#p1--two-workloads-to-demonstrate), including the checker.
 
 [09 N4](09-native-tools.md#n4--the-native-c23-compiler) defines the roles of the Stage 0 compiler, the native C23 compiler and the independent references. Use the N4 evidence table for each native generation. An independent reference result cannot substitute for the checks on the actual output.
 
