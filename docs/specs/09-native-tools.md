@@ -12,7 +12,7 @@ You save `COPY.C`, start a build with the optional restricted profile and keep e
 
 **Keep the base build permanently useful.** Under [ADR 0012](../adr/0012-progressive-extension.md), the base build is an independently compilable subset of the full suite. Keep that compilation path available in a full installation. A developer should be able to build the same C23 project with modest workspace or with more expensive optimization, using the same sources, headers and [target ABI](04-execution-abi.md#comparing-x86-64-calling-conventions).
 
-Develop a small C23 implementation informed by Clang and LLVM. Compare it with a TinyCC adaptation [before selecting the bootstrap compiler](#n4--choosing-the-bootstrap-compiler). Share the driver, front ends, target descriptions, diagnostics, runtime interfaces, checks and tests across the suite wherever practical. For example, a larger optimizer can add passes after the same initial analysis. Keep the small assembly path usable on its own. Allow a different algorithm where sharing would cost too much. The internal representation and exact module boundaries remain open.
+Build the [native C23 compiler](#n4--choosing-the-bootstrap-compiler) so the base system can rebuild it without a host compiler or an extended tool suite. Share the driver, front ends, target descriptions, diagnostics, runtime interfaces, checks and tests across the suite wherever practical. For example, a larger optimizer can add passes after the same initial analysis. Keep the small assembly path usable on its own. Allow a different algorithm where sharing would cost too much. Keep the typed representation of each function independent of the target instruction set.
 
 **Base independence.** From [Stage 0 replacement](#stage-0--replacing-the-tools) through the first workstation boot and both [N5 generations](#n5--proving-independence), require no C++ compiler or runtime, LLVM tools or libraries, or POSIX compatibility environment. This includes one-use generators. Check the origin of headers, tables, selected archive members and scripts. Trace every executable and service used. Implement the needed C library facilities on native interfaces. A C entry point to an LLVM library would still depend on its implementation.
 
@@ -280,9 +280,13 @@ For example, a worker has a 4,096-byte budget on a machine with 4 KiB pages. A c
 
 ## N4 · Choosing the bootstrap compiler
 
-The working direction is a new compiler informed by existing implementations. Give a TinyCC adaptation and the new compiler one engineer-week each for the first comparison before committing to either architecture. Use the same target, sources, required diagnostics and available memory under [06 C7](06-base-languages.md#c7--enforcement-and-compiler-selection).
+[Design #25](https://github.com/Mega-DOS/Design/issues/25#issuecomment-8203223815) selected a new native C23 compiler. Keep the bounded Stage 0 compiler available to build its successor. Maintain the bootstrap path and its correctness tests. Add language support to the [new compiler](https://github.com/Mega-DOS/Buildchain/issues/20). Apply [06 C7](06-base-languages.md#c7--enforcement-and-compiler-selection) and [ADR 0002](../adr/0002-restricted-c.md) to each target.
 
-The [TinyCC study](../../research/native-compiler.md) describes the trial and host measurements. Both candidates may use recursive descent, callbacks and a heap. Compare their ability to emit assembly, enforce restricted builds and compile their own sources. Start with a privileged routine, a parser and hand-written assembly. Measure the compiler before the DOS shell exists. Revisit the comparison with the example command and an Executive service as those components become available. Record any changes required to meet P1 and the measurements that justified them.
+Separate preprocessing, declarations and type checking from instruction selection. Lower each function through a typed intermediate representation. Reclaim its working storage after emission and retain the declarations needed by later functions. Record possible source calls before optimization, then account separately for generated helpers, stack frames and target roles.
+
+The [TinyCC study](../../research/native-compiler.md) and [compiler comparison](../../research/compiler-comparison.md) describe the alternatives. Use Clang and TinyCC as independent references on matching inputs. A native rebuild must work without either one. Keep the same target, sources, required diagnostics and available memory when comparing implementations. A compiler may use recursive descent, callbacks and a heap.
+
+Measure the compiler before the DOS shell exists. Repeat the checks with an example command and an Executive service as those components become available. Record the changes required to meet P1 and the measurements that justified them.
 
 | Evidence | Record for each candidate |
 | --- | --- |

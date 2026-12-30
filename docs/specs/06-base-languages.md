@@ -276,7 +276,7 @@ The A3 firmware adapter needs to call services supplied at boot. Expose each suc
 
 Both offline generations must enforce every check applicable to the output. A userland checker may recurse internally while rejecting recursion in a microkernel input. Missing inputs, skipped checks or exhaustion during checking must fail the build and preserve the last working output. The tools may use bounded memory and temporary disk files. The entire [02 P1](02-reference-machine.md#p1--two-workloads-to-demonstrate) workstation shares **128 MiB of physical RAM**. Reserved swap may supply additional backing after storage startup.
 
-[09 N4](09-native-tools.md#n4--choosing-the-bootstrap-compiler) compares a TinyCC adaptation and a new compiler against the same sources and diagnostics. Measure compiler and checker sizes, peak live RAM during compilation and linking, emitted code and data sizes, runtime helpers and changes needed to compile their own sources.
+[09 N4](09-native-tools.md#n4--choosing-the-bootstrap-compiler) records the compiler choice and the evidence required for comparison. Use the same sources and diagnostics for the native compiler and its independent references. Measure compiler and checker sizes, peak live RAM during compilation and linking, emitted code and data sizes, runtime helpers and changes needed to compile their own sources.
 
 Report C23 and Objective-C23 coverage separately from the two Stage 1 offline rebuilds. A successful rebuild establishes self-hosting for those inputs. Record any missing standard behavior as implementation work. If a missing facility prevents a required build or check, that build fails. Neither a compiler limitation nor the order of implementation creates a new restriction.
 

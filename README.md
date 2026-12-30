@@ -23,7 +23,7 @@ Read the [Mega-DOS specifications and architecture decisions](https://mega-dos.d
 
 Start with [the glossary](GLOSSARY.md) and the three foundations, 01–03. The execution ABI and boot policy can then be reviewed in parallel. They meet when the loader hands the selected image to the microkernel.
 
-See the [current implementation review](docs/first-run-review.md#where-we-stand) for measured results, open tickets and the next boot test. The [first-run design review](docs/first-run-review.md#what-counts-as-a-first-run) traces the path from the serial monitor through both self-hosting tests. Settle the interfaces that must survive the bootstrap now and implement only what the current tools need.
+The [implementation review](docs/first-run-review.md#where-we-stand) tracks measured results, open tickets and the next boot test. The [compiler decision](docs/specs/09-native-tools.md#n4--choosing-the-bootstrap-compiler) explains why the project keeps two C compilers. Follow the [first run](docs/first-run-review.md#what-counts-as-a-first-run) from the serial monitor through both self-hosting tests.
 
 | Draft | Question it answers | Informs |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ See the [current implementation review](docs/first-run-review.md#where-we-stand)
 | [13 · Kernel mechanisms and machine ports](docs/specs/13-kernel-and-ports.md) | Who owns a wakeup, a safe return to a process and the evidence from each UEFI boot? | [02 Reference machine](docs/specs/02-reference-machine.md) and [07 Microkernel and HAL](docs/specs/07-microkernel-and-hal.md) |
 | [14 · Architecture and effects](docs/specs/14-architecture-and-effects.md) | Why does a component depend on another one, and what can a call do? | [09 Native tools](docs/specs/09-native-tools.md) and [13 Kernel mechanisms and machine ports](docs/specs/13-kernel-and-ports.md) |
 
-The acceptance cases describe work to verify. Track design decisions in [Design issues](https://github.com/Mega-DOS/Design/issues) and implementation work in [Core issues](https://github.com/Mega-DOS/Core/issues). Link measured results back to the corresponding decision. Specification numbers identify documents independently of issue numbers.
+The acceptance cases describe work to verify. Track design decisions in [Design issues](https://github.com/Mega-DOS/Design/issues) and implementation work in [Core](https://github.com/Mega-DOS/Core/issues) and [Buildchain](https://github.com/Mega-DOS/Buildchain/issues). Link measured results back to the corresponding decision. Specification numbers identify documents independently of issue numbers.
 
 ## Design research
 

@@ -2,6 +2,8 @@
 
 *Co-authored by Mega-DOS contributors and OpenAI Codex.*
 
+**Decision update, 30 December 2026.** [Design #25](https://github.com/Mega-DOS/Design/issues/25#issuecomment-8203223815) selected a separate native C23 compiler. See [09 N4](../docs/specs/09-native-tools.md#n4--choosing-the-bootstrap-compiler) for the decision and [the implementation review](../docs/first-run-review.md#where-we-stand) for results. The original comparison follows.
+
 **Planning research.** TinyCC’s recursive parser is an asset we can keep. Under [ADR 0003](../docs/adr/0003-core-and-userland.md) the compiler runs as ordinary user software. It must reject recursion in a microkernel build and accept it when compiling its own parser. The relevant cost of recursion in the compiler is the stack it actually needs during a build.
 
 **Working direction.** Try a new compiler with assembly output and use TinyCC as a serious competing implementation. A new compiler can produce symbolic assembly and call records from the start. A port starts with a substantial C front end. Give each approach one engineer-week on the same first exercise before choosing which to pursue.
