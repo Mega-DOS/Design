@@ -126,6 +126,22 @@ The arguments, initial **handles** and **job** guarantees presented to a new **p
 
 The description of a selected startup component’s permitted resources, device bindings and initial connections. The component receives its **grants** at launch.
 
+**Startup plan**
+
+The independently selected set of **program units**, **startup recipes** and allowed relationships for a boot. A recipe cannot enlarge the plan.
+
+**Launch handle**
+
+A supervisor’s local **handle** for starting one selected component from its **startup recipe**. Successful launch consumes it.
+
+**Restart grant**
+
+Separate authority to replace a stopped **process** within the limits of the **startup plan**. It gives no access to the old instance’s resources.
+
+**Connection grant**
+
+Permission to obtain a call **grant** for a specific provider’s published **shared target**. Connecting to a replacement requires a fresh call grant.
+
 **Namespace**
 
 A set of names and **bindings** through which objects can be addressed. Each **job** captures its own view at launch, except for name tables it explicitly shares live.

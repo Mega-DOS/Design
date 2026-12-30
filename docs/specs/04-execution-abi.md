@@ -267,7 +267,7 @@ The [single linked Q35 image](https://github.com/Mega-DOS/Core/blob/439628222cad
 
 On a warm transfer build the map from current ownership. Reserve the old execution path until the last instruction that needs it. Carry forward verified boot-source facts and still valid platform data, including the ACPI root and optional display description. Never pass an obsolete free list, a firmware handle or a live grant. Make no firmware calls. Reevaluate device state. Origin reports how control arrived and confers no authority.
 
-**Proposed v1 encodings.** The selection rules apply independently of the final numbers. [Startup recipes](https://github.com/Mega-DOS/Design/issues/13) still need a byte layout and validation fixtures.
+**Proposed v1 encodings.** The selection rules apply independently of the final numbers. The [path 6 experiment](#path-6-startup-recipes) defines the first startup recipe layout. Installed and recovery profiles remain separate.
 
 | Selected path | Required modules | Monitor |
 | --- | --- | --- |
@@ -300,7 +300,7 @@ Reason 0 means normal selection, 1 interrupted trial, 2 rejected candidate, 3 un
 
 Region kinds are 1 free, 2 reserved, 3 loader workspace, 4 bootstrap stack, 5 handoff data and 6 module segment. Only segments carry a nonzero owner and a virtual address for that owner. Rights bits 0–2 mean read, write and execute. For other kinds set owner, virtual and rights to zero. Require exactly one bootstrap stack. Check each module’s entry point against its own executable segment. The kernel’s initial virtual address equals its physical address.
 
-Place the directory, platform description and startup recipes wholly inside reserved handoff data, in disjoint ranges. Identify the description format explicitly. Include the copied A3 boot source, the module build identities and any validated [display information](02-reference-machine.md#first-local-display) in the versioned platform description. Associate identities with the image-local module IDs. On the PC capture the [ACPI root](https://uefi.org/specs/UEFI/2.11/04_EFI_System_Table.html) and reserve the external tables still needed. Validate each extent and checksum before use. Copying the root alone does not preserve those tables. A future port may pass a device tree. The [platform records](#platform-records) below define the first binding for Q35 path 5. Other bindings remain open. A recipe records the allowed device bindings, resources and initial connections for a user component selected by the bootstrap inventory or under 05. The kernel entry uses a zero recipe address and length. 07 defines how the initial process redeems these descriptions for restricted grants. Device discovery alone must confer no access.
+Place the directory, platform description and startup recipes wholly inside reserved handoff data, in disjoint ranges. Identify the description format explicitly. Include the copied A3 boot source, the module build identities and any validated [display information](02-reference-machine.md#first-local-display) in the versioned platform description. Associate identities with the image-local module IDs. On the PC capture the [ACPI root](https://uefi.org/specs/UEFI/2.11/04_EFI_System_Table.html) and reserve the external tables still needed. Validate each extent and checksum before use. Copying the root alone does not preserve those tables. A future port may pass a device tree. The [platform records](#platform-records) below bind Q35 path 5. [Path 6](#path-6-startup-recipes) adds user build identities. A recipe records the allowed device bindings, resources and initial connections for a user component selected by the bootstrap inventory or under 05. The kernel entry uses a zero recipe address and length. 07 defines how the initial process redeems these descriptions for restricted grants. Device discovery alone must confer no access.
 
 **Early display.** Before leaving boot services, copy the active [UEFI graphics mode](https://uefi.org/specs/UEFI/2.11/12_Protocols_Console_Support.html#efi-graphics-output-protocol) into the platform description. Record the framebuffer physical base and byte extent, visible width and height, pixels per scan line, pixel format and any required channel masks. Pass values independent of firmware pointers. Represent an absent or unusable linear framebuffer explicitly. This adds no field to the fixed `MDBH` header. The HAL validates the description and establishes a bounded mapping under [02 M2](02-reference-machine.md#first-local-display).
 
@@ -500,6 +500,89 @@ fa46869506b32c278c5d02027fff0400
 5800360034002e0045004600490000007fff0400
 ```
 
+### Path 6 startup recipes
+
+[Design #13](https://github.com/Mega-DOS/Design/issues/13) extends the temporary Q35 experiment to the [first service read](07-microkernel-and-hal.md#redeeming-a-startup-recipe). The checked kernel build pins a startup plan for the following **exact** set. Require IDs as given for this profile. Module table order is immaterial. An independent selection must authorize path 6, the producer and this kernel build before consulting the directory.
+
+| ID | Component | A4 role | A2 binary role | Startup responsibility |
+| ---: | --- | ---: | --- | --- |
+| 1 | Kernel with armed monitor | 1 | `0x08` | A3 entry, no recipe. Keep the embedded path 5 probe out of the service chain. |
+| 2 | Executive supervisor | 2 | `0x02` | Initial process and first client |
+| 3 | Console driver | 3 | `0x04` | HAL byte stream only |
+| 4 | Console service | 4 | `0x02` | Console calls through 3 |
+| 5 | NVMe driver | 3 | `0x04` | Isolated controller access |
+| 6 | File service | 4 | `0x02` | Verify the disk and release a checked sector |
+
+Use A3, `MDBH` v1 and `MDPH` v1 unchanged. Require path **6**, flags `0x08` on disk or `0x18` on image `go`, reason, selection references and deadline zero. Apply the [Q35 path 5](#q35-path-5) rules for the kernel file, the seven mandatory record bodies, origin, final checks, retirement, containment and console. Replace only the path and inventory requirements and add the following eighth required report. Keep path 5 limited to its one kernel. Never infer either profile or downgrade after a failed check.
+
+**User identities.** Add `USER` v1, flags `0x0001`, body 240 bytes. In ID order 2–6 put five 48-byte rows. At offsets 0 and 4 put `u32 id, binary_role`, at 8 `u64 file_bytes`, then at 16 the 32 raw SHA-256 bytes of the complete final user file. Use A2's role meanings even for the initial process. Keep `BLDS` for the producer and kernel. Do not include the kernel’s own digest in its build inputs.
+
+For each user image the kernel’s plan commits to the file length and digest, ABI, both roles, entry, stack, ordered virtual page spans, final rights, digest of each full loaded span including zero-fill, and exact recipe bytes. Derive these independently at build time. Enforce the [critical build rules](06-base-languages.md#stage-0-critical-components). The producer checks each complete file, prepares disjoint kind 6 templates and rechecks placement. The kernel verifies the pinned plan against the directory, reports, actual page contents and machine before launching anyone. A substituted module plus matching altered recipe still fails.
+
+For user templates the A4 segment virtual address and rights describe the **future process copy**. Keep the source pages immutable, supervisor-only and non-executable after preparation. Retain the five clean templates outside the kernel load window for this boot. Copy every selected page, including initial mutable state, into private backing on each launch or restart. Never borrow a prior instance’s pages. Copy all needed recipe, identity and platform evidence into protected storage before releasing handoff pages. Never pass firmware or directory pointers to a process.
+
+#### Recipe bytes
+
+Each user module points to one separate `MDSR` record in kind 5 memory. Apply the [common v1 header and extent rules](#directory-layout), including 8-byte alignment, checked arithmetic, little-endian fields and zero reserved bytes. The total must equal both `recipe_bytes` and `64 + 32 × row_count`. Check the count against remaining bytes before multiplication. Accept only this version and the exact rows below.
+
+| Offset | Fields | Check |
+| --- | --- | --- |
+| 0–15 | Common header | Magic `MDSR`, version 1, header size 64 |
+| 16, 20 | `u32 id, binary_role` | Match module, plan and `USER` |
+| 24, 32 | `u64 entry, stack_bytes` | Exact user stub address in initialized executable code and checked A2 allocation excluding guard |
+| 40, 44 | `u32 ordinary_pages, system_pages` | Separate per-instance limits, counting all backing in the [worked budget](07-microkernel-and-hal.md#path-6-balances) |
+| 48 | `u64 job_bytes` | Same positive whole-page resident minimum and committed maximum for all five, admitted once |
+| 56, 58, 60 | `u16 row_count, handle_limit`, `u32 zero` | Count includes mapping rows. Limit covers live and staged handles per process. |
+
+Each row has `u32 role, peer, rights, flags` at 0, 4, 8 and 12, `u64 address` at 16 and `u32 pages, slot` at 24 and 28. Order by increasing role then peer. Parentheses below give peer IDs. Expand a list into separate rows. Other peers are zero. All flags and unspecified fields are zero. Use only the combinations shown. Reject missing, duplicate, reordered, widened, unknown or trailing entries.
+
+| Recipient | Rows in order | Recipe bytes | Initial A5 grants and bytes |
+| --- | --- | ---: | ---: |
+| 2 | 16(3,4,5,6), 17, 18(5), 19, 21(4,6) | 352 | 9 grants, 192 bytes |
+| 3 | 20, 22 | 128 | 2 grants, 80 bytes |
+| 4 | 20, 21(3) | 128 | 2 grants, 80 bytes |
+| 5 | 20, 23, 24, 25(6), 32, 33 | 256 | 4 grants, 112 bytes |
+| 6 | 20, 21(5), 26(2), 27 | 192 | 4 grants, 112 bytes |
+
+**Experimental grant roles.** Roles 16–27 each install one nondelegable kernel grant in [A5](#launch-record), in row order, with no arguments. Use the role, rights and flags and a newly allocated local handle. Repeated launch and connection roles are identified by their ordinal in this fixed list. Never interpret a peer ID as a handle. Roles 32–33 describe mappings under 23 and install no handle. Rights are 1 for the named operation set unless explicitly given below. All user data and device mappings are non-executable.
+
+| Role | Allowed use and fixed row parameters |
+| ---: | --- |
+| 16 | Redeem one selected child recipe |
+| 17 | Query the status of the four selected children |
+| 18 | Request one NVMe replacement |
+| 19 | Stop and revoke one of those four live child instances |
+| 20 | Receive, publish one target and reply on this process’s own endpoint |
+| 21 | Connect to the designated provider’s current published target |
+| 22 | Read and write ordinary console bytes through the HAL, rights 3, slot 1. No UART, BREAK or monitor access. |
+| 23 | Use, fence and rebind the selected NVMe resources, slot 2 |
+| 24 | Wait and acknowledge for the bound completion source, slot 3 |
+| 25 | Fill and issue the five-page CPU-only report to 6, rights 3, address `0x40207000`, pages 5 |
+| 26 | Fill and issue one checked result page to 2, rights 3, address `0x40211000`, pages 1 |
+| 27 | Read a private page of checked disk facts at `0x40210000`, pages 1 |
+| 32 | Map the first two BAR0 pages read/write, rights 3, address `0x40200000`, pages 2, slot 2 |
+| 33 | Pin the five [DMA slots](07-microkernel-and-hal.md#binding-the-q35-driver), address `0x40202000`, pages 5, slot 2. Rights 1 selects the exact CPU and device permission table. |
+
+Roles returned later use rights 1. Role 28 calls a specific target, with A5 flags `provider_id << 8` for these four experimental v1 service descriptors (3–6, no optional bits). Roles 29 and 30 read a sealed report and sector respectively with flags zero. Neither can be delegated. Returned grants have fresh local handles. Stale numbers and edits to local records cannot change protected state.
+
+For role 27 copy the checked `EFIS` body into the page at 0 and the 72-byte controller identity from the independent HAL probe at 512. Zero the rest. Read the variable file length from `EFIS`. For the [driver report](https://github.com/Mega-DOS/Core/blob/c7e43a5206a922698071ecff780c6c895339b617/drivers/include/public/md/drivers/nvme.h), use little-endian `u64 lba, blocks` at 0 and 8, `u32 mode, block_bytes, nsid, entries_bytes` at 16, 20, 24 and 28, controller identity at 32, eight EUI bytes at 104, primary sector at 112, requested sector at 624 and the 16 KiB entry array at 1,136. Mode 2 means read. The identity is the first 72 bytes of Identify Controller, including padding. Zero all unused bytes, including the result page after its first 512 bytes.
+
+#### Path 6 encoding example
+
+For a synthetic layout check use the [90-descriptor Q35 map](https://github.com/Mega-DOS/Core/blob/c7e43a5206a922698071ecff780c6c895339b617/microkernel/test/fixtures/q35.map), the [path 5 sample boot source](#two-path-5-handoffs), a 72-byte `BLDS` and the eight reports in table order with `USER` last. With 24 header bytes, eight 16-byte record headers and padded bodies of 72, 240, 2,160, 8, 16, 8, 32 and 240 bytes, `MDPH` occupies 2,928 bytes. Give the directory, platform description and packed recipes one frame each. The five recipes occupy 1,056 bytes at relative offsets 0, 352, 480, 608 and 864 in their frame.
+
+For each user give the stub address `0x40001000`, one RX and one RW page there and immediately above, stack 4,096 bytes, handle limit 16 and job bytes 131,072. Use ordinary/system page pairs (4,10), (4,10), (4,10), (14,13), (6,10) in ID order. Place `MDLP` at `0x40003000`, leave the next page unmapped and start the stack at `0x40005000`. Validate the real build’s complete layout, limits, guards and proofs independently. These numbers only exercise encoding and accounting.
+
+**Physical walkthrough.** Use [Core’s captured map](https://github.com/Mega-DOS/Core/blob/c7e43a5206a922698071ecff780c6c895339b617/microkernel/docs/placement.md#repeat-the-two-q35-cases) and hexadecimal frame indices. Exclude device windows and the 96-frame hole. Mark conventional RAM above the 1 MiB floor with attributes `0xF` free and conservatively reserve other RAM. Override the following free ranges, with exclusive upper limits. Coalesce adjacent identical descriptions within each bank, preserving linear virtual spans.
+
+| Frames | Assignment |
+| --- | --- |
+| `383–387`, `387–393`, `393–396` | Bootstrap stack, workspace and handoff respectively. Put the three handoff records at frame starts in the order above. On warm entry reserve the old empty root at frame `387`. |
+| `401–402`, `402–403`, `403–604` | Kernel identity segments RX, R, RW as in the [size example](#kernel-byte-example), entry `0x401000` |
+| `1800–180A` | Five consecutive pairs of user template pages in ID order |
+
+This gives 35 regions and six modules. `MDBH` occupies `96 + (35 + 6) × 32 = 1,408` bytes. For the structure test alone represent user file N by 1,024 repetitions of byte N, zero-extend to two pages and hash the file and both pages separately. Use the sample `EFIS`, RSDP address `0x7E54000`, serial candidate present, no display, and the cold or warm `VTDR` values for requester 8 (cold requester field zero). The two `BLDS` digests can use ASCII `adapter` or `old-monitor` and `selected-kernel`, without terminators. These placeholders test layout and substitution only. Never execute them or substitute them for A2 files or live hardware evidence.
+
 ## A5 · Program launch
 
 After admission, create a private address space and install only the explicitly granted handles. Validate the complete record before making the process runnable. On failure unwind the partial launch and its new charges. Enter unprivileged code with a private aligned stack, a pointer to the read-only launch record in that process and its length. Clear unused general registers. Initialize or disable all other user-visible state. No loader addresses, parent handles or stale stack contents may leak. The startup stub calls C and exits through A6. The record remains valid until process exit.
@@ -645,6 +728,7 @@ The proposed `svc #0` used `x8` for the selector, `x0–x7` and `x9–x10` for t
 | 04-AI · A2 | Compare the writer and both readers on the [kernel byte example](#kernel-byte-example). Repeat with 4 KiB file alignment and a folded zero tail. Inspect the real EFI adapter separately. Try each of the six specified corruptions, a duplicate in the stub, a wrong machine, an ordinary command and the EFI application as a kernel. | All valid reports agree. The literal in constants is inert. Subsystem 10 stays distinct. Both readers reject each malformed or incompatible input independently of its digest. Keep the previous image and evidence unchanged. |
 | 04-AJ · A2–A4 | Use the file and loaded limits exactly, then exceed each separately. Try the example on both Q35 layouts. Pin one page at `0x480000`, then only at `0x604000`. Retry the latter with a full-size image. Deny the resident copy or add a writable alias to live code. | A fitting destination succeeds if all other claims fit. The first pin blocks the example. The second costs one frame and blocks only the larger image. Reject each conflict before overwrite. Preserve the planner’s prior output on refusal. Count both sets of backing through the move. |
 | 04-AK · A2–A4 | Change only file padding, only embedded data, an in-bounds entry, or both stack fields to a different valid allocation. Change one inspector result. Retry with a stale producer identity or a modified placed page. | Padding never becomes visible. Reject changed selection, evidence or placement even when the file parses. No failed build replaces the working artifacts. Require fresh stack backing and verify the original monitor build identity on image `go`. |
+| 04-AL · A4–A5 | Encode the [path 6 example](#path-6-encoding-example) for disk and warm entry. Swap two driver identities and recipes, alter just a template byte, role, connection, stack, queue slot or final mapping. Drop one module or reuse the path 5 selection. | Accept only the independently selected plan. No substituted module, mixed selection, directory pointer or partial grant reaches user code. Each user gets only its own A5 record. |
 
 For 04-T, 04-W and 04-AC–AH, separate host byte checks from live evidence. For [Core #56](https://github.com/Mega-DOS/Core/issues/56) and [#58](https://github.com/Mega-DOS/Core/issues/58) on each Q35 firmware pair, inspect the actual directory, payload, reservations, device state and entry independently of serial output. Require a fresh prompt and known-block comparison on each valid path. Record changed claims, stack bounds, peak frames and the first failed check. The [existing decoder](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/microkernel/docs/handoff.md) checks directory shape and payload location only. A passing fixture cannot establish guest entry, device retirement or physical hardware behavior.
 

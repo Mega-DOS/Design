@@ -257,7 +257,7 @@ The [Swift value experiment](../future-goals.md#swift-clients) can reuse this st
 
 **Stage boundary.** The Stage 0 serial monitor exercises the machine before the DOS prompt exists. A small [line editor](09-native-tools.md#building-the-first-workstation) can run as a tool without putting a DOS interpreter in the microkernel. Specify the [kernel and Executive modules](https://github.com/Mega-DOS/Design/issues/38) and their authority, dependencies, startup and failure paths before implementing the Stage 1 prompt. Keep system, machine and personal state distinct even when there is no login service. The Stage 1 prompt must also work without graphics.
 
-**Proposed startup order.** Use the initial process in [07 K2](07-microkernel-and-hal.md#k2--from-handoff-to-the-first-independent-read) as the Executive supervisor. Start with explicit handles from each startup recipe. The first processes can have empty namespaces. In particular, the file service can read the disk before any process can resolve `SYSTEM:`. Starting the object manager must never require a lookup through itself.
+**Proposed startup order.** The [temporary path 6 exercise](07-microkernel-and-hal.md#redeeming-a-startup-recipe) covers the first three steps through one verified read, before mounting any system snapshot. Use the initial process in [07 K2](07-microkernel-and-hal.md#k2--from-handoff-to-the-first-independent-read) as the Executive supervisor. Start with explicit handles from each startup recipe. The first processes can have empty namespaces. In particular, the file service can read the disk before any process can resolve `SYSTEM:`. Starting the object manager must never require a lookup through itself.
 
 | Step | Who acts | Evidence of readiness |
 | --- | --- | --- |

@@ -18,6 +18,14 @@ Carry the separately checked polling NVMe driver as read-only, non-executable ke
 
 Use one fixed entry layout on the two Q35 configurations. Moving the whole mapped image to fresh physical backing before the prompt costs a second set of frames briefly. It keeps linked addresses stable, needs no live fixups and makes room for the next incoming kernel. [A2](../specs/04-execution-abi.md#fixed-placement-on-q35) limits the experiment and requires a new occupancy check on each transfer.
 
+## Who can start the first services?
+
+For [Design #13](https://github.com/Mega-DOS/Design/issues/13), select [path 6](../specs/04-execution-abi.md#path-6-startup-recipes) explicitly. The checked kernel build pins the five user images and their permitted relationships. A user image and an accompanying recipe could otherwise be substituted together. This makes a change to the selection a new kernel build for this experiment. The path 5 polling probe remains a separate control.
+
+Let the kernel install the selected grants directly in the recipient. A single-use launch handle avoids giving the supervisor the driver’s hardware rights. A connection grant lets a client start before its provider without trusting a global name or silently reconnecting an old handle. A lost launch result can be resolved from bounded supervisor status.
+
+Keep clean templates resident. The extra RAM lets the supervisor request one separately authorized storage replacement while the disk is unavailable. [K2](../specs/07-microkernel-and-hal.md#redeeming-a-startup-recipe) requires fencing before reuse or exposure of results. A reset or successful restart alone cannot establish what happened to earlier I/O. General application launch and output publication remain with [#15](https://github.com/Mega-DOS/Design/issues/15).
+
 ## What counts as a boot?
 
 [go](../specs/07-microkernel-and-hal.md#placing-and-starting-a-replacement) lets the developer surrender the machine for a quick test. A firmware boot of the same kernel exercises discovery and takeover that an already running monitor cannot reproduce. Keep the [real disk boots](../specs/09-native-tools.md#n5--proving-independence) in both workstation generations. Retire Stage 0 as a build dependency when Stage 1 takes over.
