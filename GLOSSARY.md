@@ -592,9 +592,21 @@ The small, stable record of the accepted **boot pair**, any pending pair and the
 
 The **distribution**’s authenticated description of a release, its components and the combinations permitted on each machine.
 
+**Boot source**
+
+The device and file from which the machine originally booted. A later **go** preserves this history even when the selected kernel came from a **monitor buffer**.
+
+**Transfer origin**
+
+The loader or **machine monitor** that hands control to this kernel. It can change while the **boot source** stays the same.
+
 **Handoff directory**
 
-The loader’s description of the selected boot target, memory in use and startup components for the microkernel.
+The description of the selected boot target, **transfer origin**, current memory ownership and startup components that the loader or **machine monitor** supplies to the microkernel.
+
+**Platform description**
+
+The evidence accompanying a **handoff directory** about the machine, its **boot source**, the software involved in the transfer and the devices to check on entry. It confers no **grant**.
 
 **Trial**
 

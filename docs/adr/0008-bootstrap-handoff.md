@@ -13,3 +13,11 @@ The private `QMD0` record belongs to the single linked experiment. Retire it at 
 ## What counts as a boot?
 
 [go](../specs/07-microkernel-and-hal.md#placing-and-starting-a-replacement) lets the developer surrender the machine for a quick test. A firmware boot of the same kernel exercises discovery and takeover that an already running monitor cannot reproduce. Keep the [real disk boots](../specs/09-native-tools.md#n5--proving-independence) in both workstation generations. Retire Stage 0 as a build dependency when Stage 1 takes over.
+
+## What survives a kernel replacement?
+
+Keep the [platform description](../specs/04-execution-abi.md#platform-records) extensible. A single Q35 structure would save a few record headers but would couple every port to the PC's firmware and devices. Give each record its own version. A reader can skip optional information without relaxing any requirement of the selected machine and path.
+
+Keep the original boot source and compact firmware ranges as evidence. Rebuild ownership for every transfer. A page once available to firmware can now hold the monitor's active stack. Replaying the original map could free it under the outgoing kernel. Charge temporary workspace as one group until the last CPU and device references end. This can cost extra frames during takeover and avoids encoding an execution schedule in the handoff.
+
+On Q35 a warm transfer leaves the old empty VT-d root active until the incoming HAL verifies and replaces it. Turning translation off to imitate a disk entry would interrupt confinement. The monitor requires COM1. The HAL and microkernel must remain usable without either a serial console or a display.

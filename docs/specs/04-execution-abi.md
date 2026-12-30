@@ -173,7 +173,9 @@ The [single linked Q35 image](https://github.com/Mega-DOS/Core/blob/439628222cad
 
 **Migration from Stage 0.** [Core #52](https://github.com/Mega-DOS/Core/issues/52) exercised native kernel, driver and command entry with the private boot record. The current [raw address transfer](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/hal/cpu/x86_64/handoff.S) supplies no directory. The [directory checker](https://github.com/Mega-DOS/Core/issues/53) and [frame planner](https://github.com/Mega-DOS/Core/issues/55) precede the independent kernel trials from [disk](https://github.com/Mega-DOS/Core/issues/56) and [monitor](https://github.com/Mega-DOS/Core/issues/58).
 
-On a warm transfer build the map from current ownership. Reserve the old execution path until the last instruction that needs it. Carry forward verified boot-source facts and still valid platform data, including the ACPI root and optional display description. Never pass an obsolete free list, a firmware handle or a live grant. Boot services have already ended. Reevaluate device state. Origin is diagnostic. A monitor transfer cannot select an installed pair, start or confirm a trial, or count as a disk boot.
+**Boot source and transfer origin.** The boot source identifies the device and file that started the machine. If the operator uploads the very same kernel and starts it with `go`, preserve that history. Set the monitor-origin bit for this transfer and identify the kernel actually selected from the buffer in the module inventory. The original path cannot establish that the disk is still present or authorize a write. A monitor transfer cannot select an installed pair, start or confirm a trial, or count as a disk boot.
+
+On a warm transfer build the map from current ownership. Reserve the old execution path until the last instruction that needs it. Carry forward verified boot-source facts and still valid platform data, including the ACPI root and optional display description. Never pass an obsolete free list, a firmware handle or a live grant. Make no firmware calls. Reevaluate device state. Origin reports how control arrived and confers no authority.
 
 **Proposed v1 encodings.** The selection rules apply independently of the final numbers. [Startup recipes](https://github.com/Mega-DOS/Design/issues/13) still need a byte layout and validation fixtures.
 
@@ -187,7 +189,7 @@ Select the profile before checking inventory. Missing or malformed modules fail 
 
 ### Directory layout
 
-**Common v1 header.** Both records in A4 and A5 begin on an 8-byte boundary. Bytes 0–3 are the four ASCII magic bytes in order. Bytes 4–5 hold version 1, 6–7 the fixed header size, 8–11 the entire record size in bytes and 12–15 zero. All numbers are little-endian. Limit each record to 65,536 bytes. Reject unknown versions, flags, nonzero reserved fields, truncation, trailing bytes or a mismatch with the supplied record length. Check each count against remaining bytes before multiplication.
+**Common v1 header.** The boot directory, platform description and A5 launch record each begin on an 8-byte boundary. Bytes 0–3 are the four ASCII magic bytes in order. Bytes 4–5 hold version 1, 6–7 the fixed header size, 8–11 the entire record size in bytes and 12–15 zero. All numbers are little-endian. Limit each record to 65,536 bytes. Reject unknown header versions, unknown flags, nonzero reserved fields, truncation, trailing bytes or a mismatch with the supplied record length. Check each count against remaining bytes before multiplication.
 
 **Boot header `MDBH`, 96 bytes.** Installation, image, checkpoint and attempt references are opaque numbers. A reference conveys no authority. Physical addresses use the suffix `_pa`.
 
@@ -208,7 +210,7 @@ Reason 0 means normal selection, 1 interrupted trial, 2 rejected candidate, 3 un
 
 Region kinds are 1 free, 2 reserved, 3 loader workspace, 4 bootstrap stack, 5 handoff data and 6 module segment. Only segments carry a nonzero owner and a virtual address for that owner. Rights bits 0–2 mean read, write and execute. For other kinds set owner, virtual and rights to zero. Require exactly one bootstrap stack. Check each module’s entry point against its own executable segment. The kernel’s initial virtual address equals its physical address.
 
-Place the directory, platform description and startup recipes wholly inside reserved handoff data, in disjoint ranges. Identify the description format explicitly. Include the copied A3 boot source, the module build identities and any validated [display information](02-reference-machine.md#first-local-display) in the versioned platform description. Associate identities with the image-local module IDs. On the PC capture the [ACPI root](https://uefi.org/specs/UEFI/2.11/04_EFI_System_Table.html) and reserve the external tables still needed. Validate each extent and checksum before use. Copying the root alone does not preserve those tables. A future port may pass a device tree. The description encoding remains open. A recipe records the allowed device bindings, resources and initial connections for a user component selected by the bootstrap inventory or under 05. The kernel entry uses a zero recipe address and length. 07 defines how the initial process redeems these descriptions for restricted grants. Device discovery alone must confer no access.
+Place the directory, platform description and startup recipes wholly inside reserved handoff data, in disjoint ranges. Identify the description format explicitly. Include the copied A3 boot source, the module build identities and any validated [display information](02-reference-machine.md#first-local-display) in the versioned platform description. Associate identities with the image-local module IDs. On the PC capture the [ACPI root](https://uefi.org/specs/UEFI/2.11/04_EFI_System_Table.html) and reserve the external tables still needed. Validate each extent and checksum before use. Copying the root alone does not preserve those tables. A future port may pass a device tree. The [platform records](#platform-records) below define the first binding for Q35 path 5. Other bindings remain open. A recipe records the allowed device bindings, resources and initial connections for a user component selected by the bootstrap inventory or under 05. The kernel entry uses a zero recipe address and length. 07 defines how the initial process redeems these descriptions for restricted grants. Device discovery alone must confer no access.
 
 **Early display.** Before leaving boot services, copy the active [UEFI graphics mode](https://uefi.org/specs/UEFI/2.11/12_Protocols_Console_Support.html#efi-graphics-output-protocol) into the platform description. Record the framebuffer physical base and byte extent, visible width and height, pixels per scan line, pixel format and any required channel masks. Pass values independent of firmware pointers. Represent an absent or unusable linear framebuffer explicitly. This adds no field to the fixed `MDBH` header. The HAL validates the description and establishes a bounded mapping under [02 M2](02-reference-machine.md#first-local-display).
 
@@ -218,6 +220,195 @@ Place the directory, platform description and startup recipes wholly inside rese
 - Module IDs and roles are both 1, 2, 3 and 4 respectively. Each module has a single read-execute segment with its entry at the start. Use the physical address for the kernel and `0x10000` in each user address space.
 - Put the directory at the start of the handoff frame. A placeholder for platform data occupies 128 bytes at offset `0x200` in that frame. Each user module has a 16-byte recipe at offsets `0x300`, `0x310` and `0x320` respectively.
 - Use trial path 2, installation 1, policy 3, image 2, checkpoint 8 and attempt 41. Set flags, reason and deadline to zero.
+
+### Platform records
+
+Use the [common v1 header](#directory-layout) with magic `MDPH` and fixed size 24 at the physical `platform_pa`. Its total must equal `platform_bytes`, including framing and padding. Limit it independently to 65,536 bytes. The A3 register length covers **only** `MDBH`. At offset 16 put `u32 record_count` and at 20 a reserved zero `u32`. Start the first record at 24.
+
+| Offset in record | Field | Rule |
+| ---: | --- | --- |
+| 0 | Four ASCII bytes | Type in file order. |
+| 4, 6 | `u16 version, flags` | Nonzero version. Bit 0 means required. All other bits zero. |
+| 8, 12 | `u32 body_bytes, reserved` | Length of body only, then zero. |
+| 16 | Body | Follow with the minimum zero padding to an 8-byte boundary. |
+
+Bound the count by the remaining length divided by 16. Check each header, body and padding against what remains before advancing. After the last record require an exact end. Reject duplicate types in v1. Skip an unknown type or unsupported version only when optional. Validate every understood body. Reject a missing, downgraded or unsupported requirement of the selected profile. A skipped record cannot change ownership, authority, required evidence or the interpretation of another record.
+
+**Select the port independently.** The chosen [machine port](13-kernel-and-ports.md#what-a-port-owns) and boot path specify which records and versions are mandatory. The common header has no CPU or machine selector. Keep the same type and version when the body means the same thing. A different admissible route can use the same path encoding. A change in field meaning or layout requires a new version or type.
+
+For instance, another Intel UEFI board could reuse the range and display records but admit a different controller topology. An AArch64 port could require device-tree evidence and its own serial and DMA bindings. No port needs dummy PC records. The following requirements apply only to the Q35 path 5 experiment.
+
+#### Q35 path 5
+
+Require one of each record below, version 1, flags 1, in any order. Fixed body lengths are exact. All integer fields are unsigned little-endian, in the order shown, with no implicit padding. General readers check framing. The machine port checks the available hardware and the selected profile's requirements.
+
+| Type | Body in bytes | Fields and interpretation |
+| --- | ---: | --- |
+| `BLDS` | 8 + both lengths | `u32 module_id`, `u16 producer_bytes, kernel_bytes`, then producer and kernel identity bytes respectively. Each length is 1–256. |
+| `EFIS` | 188 + file length | Copied [boot source](#path-5-boot-source) on the reference disk. |
+| `EFIM` | 24 × range count | One or more [firmware ranges](#firmware-ranges-and-current-ownership), each `u64 physical`, `u32 pages, type`, `u64 attributes`. Derive the count by exact division. Page units are 4 KiB. |
+| `ACPI` | 8 | `u64 rsdp_pa` locating the retained root. |
+| `VTDR` | 16 | `u32 state`, `u16 segment, requester`, `u64 old_root_pa`. Disk state 1 with the remaining fields zero. Warm state 2 with segment zero, the observed requester and active empty root. |
+| `SERI` | 4 | `u32 available` for the port's designated serial console. 0 absent, 1 candidate. |
+| `DISP` | 32 | `u64 framebuffer_pa, bytes`, `u32 width, height, stride, format`. Stride in pixels. Format 0 absent, 1 RGBx, 2 BGRx in byte order. The last byte is unused. |
+
+**Binding the kernel.** Select the path and required inventory before examining the supplied directory. Require path 5, exactly one kernel and no recipe. Accept only flags `0x08` on disk and `0x18` for image `go`. Both arm the monitor. They require full protection and zero watchdog deadline. All selection references and reason are zero. Match `BLDS.module_id` to its nonzero A4 ID. Record the producer of this handoff (loader on disk, outgoing monitor on warm entry) and the selected kernel as separate opaque build identities. Compare both with independent build evidence in qualification. The producer must check the selected identity before transfer. Keep the kernel identity distinct from the installed image field, which is zero here.
+
+Before either jump, hold the complete selected input stable. Compare the kernel bytes with the checked selection, then verify the placed bytes, zero-fill, extents, permissions and entry against it. Keep the result protected through transfer. A matching label cannot excuse a changed byte, incomplete upload or conflicting selection. The [image contract](https://github.com/Mega-DOS/Design/issues/49) supplies the actual identity scheme and placement. These fields alone neither authenticate the producer nor prove the bytes in memory.
+
+#### Last check before the jump
+
+**Disk.** Allocate the destinations, stack, transfer state and bounded scratch before the last transaction. Permit at most [three exit attempts](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/hal/include/private/uefi/exit.h). For each, restore the full preallocated map capacity, get the map, rebuild the ranges and ownership, and recheck every live claim and destination before using its key. On a stale key discard that plan. After the first attempt use only the map and exit calls. Stop on exhaustion, invalid placement, insufficient space or any other failure. Only a successful exit permits the jump.
+
+**Image `go`.** Start with complete, verified input. Reclaim the destination under [K1](07-microkernel-and-hal.md#placing-and-starting-a-replacement), finish teardown, stabilize ownership and generate fresh records. Keep all still-live claims, including the code that executes the jump. Drop unknown optional records. Never replay the old directory or call firmware. A late conflict stops the transfer. The operator surrendered the machine at submission. Keep raw-address `go` separate.
+
+**Both.** The trusted producer compares the final directory with its independent inventory immediately before transfer and prevents changes through the jump. Check the exact mapped spans, current and incoming translations, exception path and separate stack budgets. Establish one fresh, dedicated stack. Check its aligned exclusive end against the incoming stack pointer and guard the page below it when Mega-DOS controls mappings. Follow [A3](#a3--disk-loader-entry-and-kernel-entry) exactly. Keep live transfer code reachable across mapping changes and prohibit writable executable aliases.
+
+The receiver checks the supplied span before following any physical reference. Validate `MDBH` against independently selected requirements and RAM banks, then bound and validate `MDPH`. Reconcile the entry, current stack, CPU mappings, hardware roots and all observable reservations before publishing the pool or issuing grants. Retire old translations and exception state only after verified replacement. An omitted private pin can look like ordinary free RAM. Test the producer against a separate observation of live ownership. A second copy of its output would miss the same error.
+
+Never reinterpret a failed selection as path 5. Refuse known failures before jumping. After entry, stop or reset on invalid required evidence without issuing grants, releasing suspect frames or opening a prompt.
+
+### Path 5 boot source
+
+The `EFIS` body has a 108-byte prefix, then `device_bytes` and `file_bytes` bytes in order. For Q35 require the route below. Before the last map, resolve the loaded image's device and relative file through the UEFI adapter. Read the **whole disk's** logical block 1 through the parent device. Copy these fields into the platform description. Offsets here are decimal from the start of the boot source.
+
+| Offset | Field | Rule |
+| ---: | --- | --- |
+| 0, 2 | `u16 have_current, boot_current` | Only 0 and 1 are valid presence values. If absent, set both fields to zero. If present, even option zero is meaningful. Use only for diagnostics. |
+| 4, 6 | `u16 device_bytes, file_bytes` | Exactly 80 and at most 256 respectively, including each End Entire node. |
+| 8 | `u64 disk_blocks` | Whole-disk capacity in 512-byte logical blocks. |
+| 16 | 92 bytes | Primary GPT header, including the disk GUID at header offset 56 and both CRC fields. |
+| 108 | 80 bytes | Complete device path to the ESP. |
+| 188 | `file_bytes` bytes | Complete relative file path. The source ends here. |
+
+Read unaligned node fields as little-endian bytes. Check each four-byte node header (type, subtype, inclusive `u16` length) against the remaining span before reading the body. Require the following [Q35 route](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/hal/firmware/uefi/route.c), in order. The offsets below start at the **device path**. Preserve GUIDs and EUI bytes in their original order.
+
+| Offset | Type, subtype, length in decimal | Required evidence |
+| ---: | --- | --- |
+| 0 | 2, 1, 12 | ACPI HID `0x0A0341D0`, UID 0. Segment and bus zero. |
+| 12 | 1, 1, 6 | Function 0, slot 1–30. Expected requester is slot × 8. |
+| 18 | 3, 23, 16 | `u32` namespace ID in 1…`0xFFFFFFFE`, then eight EUI bytes. All zero means unavailable. |
+| 34 | 4, 1, 42 | `u32` one-based partition number, `u64` first LBA and block count, 16-byte unique partition GUID, GPT and GUID selectors both 2. |
+| 76 | 127, 255, 4 | End Entire. |
+
+Require one or more File Path nodes (4, 4) containing nonempty, NUL-terminated UTF-16LE strings with no embedded NUL, followed by End Entire. Reject an empty path, extra instances, trailing bytes, truncation or unsupported nodes. Never reconstruct the filename from a boot option. Derive the route and IDs from the copies. A firmware handle, callback, queue address or previous grant has no place in the boot source.
+
+**Before transfer.** Check the primary GPT signature, revision 1.0, size 92, reserved zero, header CRC-32 with its own field zeroed, current LBA 1 and alternate at the final disk block. Require the [bounded table geometry](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/drivers/include/public/md/drivers/gpt.h). A power-of-two entry stride of at least 128 bytes times the count must equal 16 KiB. The primary array starts at LBA 2 or later and fits before the nonempty usable interval. Leave room for the backup array and header after it. Require a partition number within the count, a nonempty extent wholly within that interval and distinct nonzero disk and partition GUIDs. Use checked arithmetic. Repeat the byte checks on the protected copy for warm transfer without firmware I/O.
+
+**Independent read.** The copied header cannot prove what the partition array contains. After fresh containment, compare the confined driver's controller identity with the new HAL probe. Match the namespace, capacity, block size and EUI evidence against the boot source. Have the driver read the primary header and full array independently. Retire device access before consuming its report. Validate both CRCs, the partitions and ESP type. Match the entire header, selected entry number, GUID and bounds before returning a requested block. Refuse a missing or contradictory match and withhold writes. Matching identifiers alone cannot authenticate a clone or authorize writes. [M4](02-reference-machine.md#m4--from-disk-loader-to-independent-operation) still applies.
+
+### Firmware ranges and current ownership
+
+Retain a compact copy of the map used for the **successful** firmware exit. For each descriptor preserve its physical base, page count, UEFI type and attributes. Preserve descriptor boundaries in increasing physical order. Omit the map key, virtual addresses and firmware padding. On `go`, carry this evidence and the boot source forward from a protected copy. Never rebuild either from a recent disk read or a monitor command line.
+
+The firmware ranges describe the starting conditions. On disk validate source descriptor version 1, a stride of at least 40 bytes divisible by eight, and a whole number of descriptors before converting them. Reject zero or unrepresentable page counts, partial coverage, conflicts and wrapping extents. Require the reserved ECAM range and MMIO flash extent to match the board.
+
+Build the A4 region table anew from the current board inventory, live claims and checked placement. On Q35 charge 32,768 installed frames. Exclude the 96-frame hole [`0xA0000`, `0x100000`) from both the RAM spans supplied to the decoder and the region table. Count it once in the installed total. Neither the PCI configuration window nor flash contributes RAM. Validate coverage, non-overlap, alignment and arithmetic independently for both descriptions.
+
+- Keep low RAM below 1 MiB, runtime memory, ACPI reclaim, NVS and unknown or unsafe reservations in kind 2. On this board, only ordinary loader, boot-services or conventional RAM (types 1–4 or 7 with attributes exactly `0xF`) can supply reclaimable backing. A type alone never proves release.
+- A kind 1 frame must be available under **current** ownership. Even a conventional page in the firmware map can now hold an active stack. Withhold the free pool until takeover checks pass.
+- On path 5, kind 3 includes the outgoing monitor's temporary workspace as well as the disk loader's. Include live transfer code, old stacks, translation and exception tables, source or scratch still needed, and retiring queues or buffers on reclaimable backing. Release this group exactly once, only after all CPU references and old translations have retired, inherited device access has ended and fresh confinement has been proved. A frame whose release cannot be justified stays in kind 2. A failed containment check stops execution.
+- Reserve the new bootstrap stack as kind 4 through the switch off it. Keep kind 5 immutable through the final reader of both records, including any borrowed decoder views. Release each only after its own last use and the CPU and device safety checks. Copy what must survive for later reads and `go` before release. Kind 6 belongs to the identified kernel. Charge actual backing once, including any overlap in time between old and new allocations.
+
+**ACPI lifetime.** Keep the original physical RSDP and the pages backing its XSDT and children in place. Preserve their readable mappings or establish checked temporary mappings before use. The [Q35 walk](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/hal/board/q35/discovery.c) checks the 36-byte revision 2 RSDP and both checksums, then the XSDT and at most 32 children. For each table, first bound its header, then the full table (36 to 65,536 bytes) within one ACPI reclaim or NVS range and kind 2 RAM. Check signature as applicable, length, checksum and disjointness before interpreting the contents.
+
+Require consistent MCFG, MADT, FADT and DMAR evidence for this board and check any SPCR against the designated serial resources. Revalidate the backing and repeat discovery on warm entry. Drop temporary mappings after use. Keep these physical pages reserved until reset so that another warm start can walk the tables. A copied root address cannot preserve a page by itself.
+
+### Monitor console and display
+
+**The Q35 monitor requires COM1.** Record a candidate only when the Q35 port designates the UART and the early presence check succeeds. Check availability again on warm preparation. Refuse the selected monitor path if absent, even with a working screen. The incoming HAL independently verifies the board, ACPI console and interrupt evidence, native UART probe and route before the monitor can accept commands. Neither the HAL nor the microkernel requires COM1 or a framebuffer for its own work. Keep [client requirements](07-microkernel-and-hal.md#machine-monitor) out of common startup, protection and failure handling.
+
+**Display is optional.** On disk capture the active supported linear GOP mode before exit. Translate GOP format 0 to `DISP` 1 and GOP 1 to `DISP` 2. On `go` retain a mode only if it is still known to be active and unchanged. For an absent, blit-only, unsupported or unverified mode emit zero for every display field and continue on serial. Never call firmware to restore it. A malformed present record or contradictory fields fail validation.
+
+For a present mode require positive dimensions and extent, stride at least width and four bytes per pixel. Check `((height − 1) × stride + width) × 4` without wrap against the extent. Rediscover the VGA device, verify the base and size against its BAR and exclude RAM and other windows before mapping even one pixel. Map only the pages needed, with the page-rounded span checked as well. A safe device with no usable surface leaves serial available. An unsafe device fails containment.
+
+### Device takeover on Q35
+
+Check that the origin, `VTDR` state and observed hardware agree. On either entry the incoming HAL must rediscover the board, PCI functions and windows, interrupt routing, remapping unit and requester. Match the sole NVMe endpoint against the copied route. An unknown bus master, conflicting route or missing required device fails this profile. Never import a previous probe result as permission to use hardware.
+
+**Disk.** Finish firmware requests before exit. Treat inherited NVMe queues as potentially live even after success. Stop the controller, clear bus mastering, verify retirement and mask interrupt sources. Keep queue and data pages charged until old work can no longer affect memory or storage. Require the [cold VT-d state](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/hal/board/q35/dma/vtd.c) with no inherited root or translation, no active command or fault and delivery masked. Establish native isolation before native DMA or ordinary processes.
+
+**Monitor.** Before the jump, block submissions, withdraw old access, stop and check devices, clear bus mastering and queue registers, quiesce interrupt routes, console and timer, and verify no pending or in-service APIC delivery. Confirm the saved outside-grant and revoked fault requester IDs match this live requester before discarding the old proof. Invalidate contexts and translations and drain reads and writes. Keep translation enabled with the old root empty. Pass the live requester and root address. Reserve the root's entire 4 KiB page in kind 3 and keep old tables charged until hardware can no longer reach them.
+
+On arrival repeat the hardware checks. Match the requester to both the historical route and fresh enumeration. Check the nonzero page-aligned root address against the hardware and workspace before reading it. Verify that every word in the page is zero, translation is enabled, invalidations are idle, fault records are clear and fault delivery is masked. Only here may the [QEMU pending indicator](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/hal/include/private/q35/vtd_root.h) remain latched with no active fault. Drain globally, publish a distinct empty kernel-owned root, switch without disabling translation, verify acknowledgement, invalidate and drain again. Recheck the active root. Never retry as a cold start.
+
+Require a fresh containment proof on the new root before releasing workspace or starting ordinary work. Check permitted, outside-grant and revoked transfers with fresh buffers, fault requester and destination evidence, then retire the test access. On uncertainty quarantine affected backing and stop or reset under [K7](07-microkernel-and-hal.md#k7--recovery-or-system-stop).
+
+### Two path 5 handoffs
+
+Use these **synthetic encoding fixtures** for [Core #56](https://github.com/Mega-DOS/Core/issues/56) and [Core #58](https://github.com/Mega-DOS/Core/issues/58). Give both producers the same checked kernel input. For a byte comparison without an executable, use two pages of `A5` hex followed by two pages of `5A` hex as the expected placed bytes. Mutate one byte in a refusal test. Never execute this pattern. The addresses and 16 KiB stack below are examples. Actual image placement, build identities and stack proof come from the selected build.
+
+**Shared fields.** Use v1, path 5, one module with ID 17, role 1 and entry `0x300060`. Zero all unspecified fields. The two kind 6 segments have owner 17, identity virtual addresses and rights 5 then 3. For the other regions owner, virtual and rights are zero. Each entry below means `first–limit kind`, with **hexadecimal 4 KiB frame numbers**, exclusive limits and decimal kinds. Encode in the given order.
+
+```text
+Disk
+0000–00A0 2   0100–0300 3   0300–0302 6   0302–0304 6   0304–0305 5
+0305–0306 3   0306–030A 4   030A–0400 3   0400–7E00 1   7E00–8000 2
+
+Monitor
+0000–00A0 2   0100–0200 1   0200–0280 3   0280–0300 1   0300–0302 6
+0302–0304 6   0304–0480 1   0480–0481 2   0481–0530 1   0530–0531 5
+0531–0532 1   0532–0536 4   0536–7E00 1   7E00–8000 2
+```
+
+**Disk.** The loader and potentially reachable boot pages remain charged. Of 32,672 RAM frames, 31,232 are free candidates and 759 belong to temporary workspace. Here frame `0305` is spare workspace. Leave the virtual page below the stack unmapped when installing the guard. The guard itself consumes no frame.
+
+**Monitor.** After cold takeover, the old kernel has moved clear of the incoming segments. The monitor now holds frames `0200–0280` for transfer, including its stack, tables and empty VT-d root. It has also reserved frame `0480` (`0x480000`), previously free, beyond the lifetime of the workspace. The old handoff and stack have retired. There are 31,862 free candidates and 128 workspace frames. Neither count includes the hole. In both cases charge the hole separately to reach 32,768 installed frames.
+
+| At the kernel stub unless indicated | Disk | Monitor |
+| --- | ---: | ---: |
+| Flags | `0x08` | `0x18` |
+| Regions | 10 | 14 |
+| Physical `MDBH` in RDI | `0x304000` | `0x530000` |
+| RSI, `96 + 32 × (regions + 1)` | 448 | 576 |
+| `platform_pa` | `0x304400` | `0x530400` |
+| `platform_bytes` | 680 | 680 |
+| RSP at jump | `0x30A000` | `0x536000` |
+| RSP at first C instruction | `0x309FF8` | `0x535FF8` |
+
+Each pair of records fits in one handoff frame. Charge the stack's four frames separately. Check CPL 0, IF and DF clear, all other general registers zero, no return address at the jump and the kernel's return address after the call. A returning body traps. No guard substitutes for the [C6 budget](06-base-languages.md#c6--recursion-and-assembly).
+
+**Platform bytes.** At `platform_pa` encode `MDPH`, version 1, header 24, total 680, count 7. Record offsets and body sizes below are decimal. Use version 1 and flags `0x0001` (bit 0 set) throughout. Only `SERI` needs padding (four zeros). Build names are eight ASCII bytes apiece with no terminator.
+
+| Offset | Type | Body bytes | Disk | Monitor |
+| ---: | --- | ---: | --- | --- |
+| 24 | `BLDS` | 24 | 17, 8, 8, `LDR00001`, `KRN00001` | 17, 8, 8, `MON00001`, `KRN00001` |
+| 64 | `EFIS` | 240 | Source below | Same verified bytes |
+| 320 | `EFIM` | 216 | Nine ranges below | Same historical ranges |
+| 552 | `ACPI` | 8 | `0x7E00000` | Same retained root, checked again |
+| 576 | `VTDR` | 16 | 1, 0, 0, 0 | 2, 0, 8, `0x250000` |
+| 608 | `SERI` | 4 | 1 | 1 after recheck |
+| 632 | `DISP` | 32 | `0x80000000`, 4096000, 1280, 800, 1280, 2 | All zero after loss of mode evidence |
+
+For `EFIM` use the following tuples in hexadecimal. Multiply only the first column by 4096 for the physical address. The final two windows are external. Supply valid ACPI tables within the retained type 9 range for a discovery test.
+
+```text
+frame   pages  type  attributes
+00000   00A0   7     F
+00100   0100   1     F
+00200   0100   4     F
+00300   0100   2     F
+00400   7A00   7     F
+07E00   0100   9     F
+07F00   0100   6     800000000000000F
+E0000   10000  0     1
+FFC00   0400   B     8000000000000001
+```
+
+For `EFIS` use 0, 0, 80, 52 and 135168 for the first five fields. Append the following bytes in order, ignoring whitespace. The first group is the [default disk's](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/tools/build/disk.py) header. The [device path](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/hal/test/firmware/uefi/test_route.c) selects slot 1, namespace 1, no EUI and partition 1 at LBA 2048 for 131072 blocks. The file is `\EFI\BOOT\BOOTX64.EFI`.
+
+```text
+4546492050415254000001005c000000dfcd1583000000000100000000000000
+ff0f0200000000002200000000000000de0f0200000000003ba00c2251e1ab46
+9a6b9a2f752d2d9902000000000000008000000080000000bbe52651
+
+02010c00d041030a000000000101060000010317100001000000000000000000
+000004012a000100000000080000000000000000020000000000e0ac1f6282e9
+fa46869506b32c278c5d02027fff0400
+
+040430005c004500460049005c0042004f004f0054005c0042004f004f005400
+5800360034002e0045004600490000007fff0400
+```
 
 ## A5 · Program launch
 
@@ -355,5 +546,13 @@ The proposed `svc #0` used `x8` for the selector, `x0–x7` and `x9–x10` for t
 | 04-Z · A2 | Try a valid native command, an EFI image, a Windows image, a mismatched role, a missing marker, a duplicate object declaration, a bogus `e_lfanew` and a decoy signature in the payload. Execute the default stub under DOS. | Only the native command passes command admission. No failure grants authority or replaces a working output. DOS prints both lines and returns an error. |
 | 04-AA · A2 | Link a `0x09` helper into a command and then a kernel. Try the same mask on an image, a reserved bit, an unsupported schema and a wrong CPU feature. | The helper works in both roles. Invalid inputs fail before use. Only selected members affect requirements. |
 | 04-AB · A2 | Load four sections with both file alignments. Compare a separate `.bss` against a folded zero tail. Try a base conflict, a header entry and a required load fix-up in a fixed image. | Identical initialized and zeroed storage, no visible padding, no header mapping for a user image. Invalid cases fail without moving the image. |
+| 04-AC · A3–A4 | Encode [both fixtures](#two-path-5-handoffs). Reorder the records. Add an optional unknown `TEST` v1 with one byte and seven zero pad bytes. Then require it, duplicate `ACPI`, remove or downgrade each required type, corrupt padding or lengths, or exceed 65,536 bytes. | Both directories decode with one selection. Reordering and the 704-byte optional variant preserve meaning. Every invalid variant fails before use. Warm re-encoding drops the unknown optional record. |
+| 04-AD · A3–A4 | Change a reservation on a stale-key retry. Return three stale keys, another exit error or a new conflict separately. On warm entry replay the old map, then omit just the pin at `0x480000`. | Only a rechecked successful exit transfers. Compare the producer against live ownership even when structural decoding succeeds. A late conflict stops `go` without a firmware call. |
+| 04-AE · A3–A4 | Keep ID 17 and the build name but change a kernel byte. Separately change the entry, overlap the handoff, misstate RSI or RSP, or substitute path 5 for an incomplete installed selection. | Reject before the jump. No substitute kernel, implicit monitor, grant or unsafe release. Check the [first call](#a3--disk-loader-entry-and-kernel-entry) separately under 04-W. |
+| 04-AF · A4 | Truncate a path, change its namespace to zero, corrupt the primary header CRC or extend the ESP past the usable bounds. Separately change only the native partition array. | Bad source evidence fails admission. An array mismatch with a sound copied header fails the independent read. Withhold the block and writes. |
+| 04-AG · A4 | Report an absent display with a zeroed `DISP` body, lose the mode on warm entry, then advertise a one-byte-short extent. Remove COM1 with and without a screen. Exercise the HAL and microkernel separately with both devices absent. | Serial alone supports the monitor. Malformed mode evidence fails. An absent UART prevents this monitor, even with a display. Core mechanisms and safe stop still work without either device. |
+| 04-AH · A4 | Mark an XSDT child free, corrupt its checksum, advertise a warm root on disk or change the warm requester. Leave one root word nonzero, a pending APIC vector or a failed drain. Delay the final CPU reference separately. | Refuse unsafe evidence. Keep affected frames charged, with no prompt on failed takeover. Successful warm takeover keeps translation on, proves new walks and releases workspace only after both retirements. |
+
+For 04-T, 04-W and 04-AC–AH, separate host byte checks from live evidence. For [Core #56](https://github.com/Mega-DOS/Core/issues/56) and [#58](https://github.com/Mega-DOS/Core/issues/58) on each Q35 firmware pair, inspect the actual directory, payload, reservations, device state and entry independently of serial output. Require a fresh prompt and known-block comparison on each valid path. Record changed claims, stack bounds, peak frames and the first failed check. The [existing decoder](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/microkernel/docs/handoff.md) checks directory shape and payload location only. A passing fixture cannot establish guest entry, device retirement or physical hardware behavior.
 
 06 defines the C types and permitted declarations. 07 specifies service receive and reply operations, blocked threads, startup recipes and teardown. 08 defines persistent formats separately. 10 assigns service operations and defines how larger launches are prepared within bounded storage.
