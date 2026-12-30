@@ -126,6 +126,18 @@ A **service worker**’s single-use authority to answer one delivered call. It b
 
 The arguments, initial **handles** and **job** guarantees presented to a new **process**.
 
+**Program launch grant**
+
+Permission to ask a particular launcher to start a selected program revision in a specified **job**. A **launch handle** for a startup recipe serves a different purpose.
+
+**Launch attempt**
+
+One numbered request under a **program launch grant**, from any preparation through refusal or the outcome of at most one child **process**.
+
+**Staged grant**
+
+A proposed **delegation** held for the child of a **launch attempt**. Its target stays live while the proposal stands. The launcher has no access through it.
+
 **Startup recipe**
 
 The description of a selected startup component’s permitted resources, device bindings and initial connections. The component receives its **grants** at launch.
