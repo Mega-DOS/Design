@@ -68,7 +68,7 @@ Derive one bounded image description from the PE headers and section table. The 
 - Check architecture, ABI, entry point, image size, section count, bounds and alignment before mapping. For each region distinguish initialized bytes, memory extent and permissions. [PE file alignment](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers) can round the raw size above the virtual size. Exclude padding, zero the uninitialized tail and clear unused bytes on exposed pages.
 - Statically link the bootstrap units. Reject unsupported directories or fix-ups that affect loading, unresolved imports, overlapping mapped pages, writable executable aliases and entry points outside aligned, initialized executable code. Reject out-of-range relocations before applying them. Keep the firmware loader’s relocation requirements separate from the fixed placement of the first kernel.
 - Use the linker’s declared virtual base for an ordinary user unit. Default to `0x40000000`. Reject a conflict in that address space. Two processes can use the same virtual addresses with private backing frames. Keep load-time rebasing of user units outside the first profile.
-- Give the first independently linked kernel a fixed physical load address in the machine profile. Enter with the required [identity mappings](#a3--disk-loader-entry-and-kernel-entry). Once resident, copy the kernel, HAL and Monitor to other frames and remap their linked virtual addresses to the copies. Aliasing the same physical frames cannot free them. Keep the [next load area reclaimable](07-microkernel-and-hal.md#placing-and-starting-a-replacement). The base and capacity still need measurement against both firmware maps.
+- Give the first independently linked kernel a fixed physical load address in the machine profile. Enter with the required [identity mappings](#a3--disk-loader-entry-and-kernel-entry). Once resident, copy the kernel, HAL and Monitor to other frames and remap their linked virtual addresses to the copies. Aliasing the same physical frames cannot free them. Keep the [next load area reclaimable](07-microkernel-and-hal.md#placing-and-starting-a-replacement). Use the [Q35 bounds](#fixed-placement-on-q35) for the first experiment.
 
 **Sections.** On the reference machine use 4 KiB memory alignment. Default to 512-byte file alignment and accept 4 KiB file alignment to facilitate direct mapping. Keep PE headers out of ordinary process mappings. Permit multiple pages per section within the target’s address and resource limits. Omit empty sections.
 
@@ -123,7 +123,7 @@ Reject missing, duplicate, truncated or contradictory declarations, unsupported 
 
 **Sizing example.** A record at `0xa0` ends at a PE signature at `0xc0`. Add 4 signature bytes, a 20-byte file header, a 240-byte optional header and 40 bytes per section. One section ends the headers at 496 bytes. Four take 616 bytes, rounded up to 1 KiB at the default file alignment. Compute the actual size with checked arithmetic.
 
-**Implementation boundary.** [Core #52](https://github.com/Mega-DOS/Core/issues/52) used the experimental 16-byte `MD0-SYSV-LP64-NR` marker at DOS header offset `0x24` and in [link-only inputs](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/tools/build/x86_native.py#L75-L106). Its [one-section program](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/monitor/docs/program.md#accepted-image) exercises a smaller profile. Rebuild those fixtures for the new record. [Wayfinder #23](https://github.com/Mega-DOS/Design/issues/23) still needs numeric schema, data-model and convention IDs, flag and feature assignments and complete independent byte fixtures.
+**Implementation boundary.** [Core #52](https://github.com/Mega-DOS/Core/issues/52) used the experimental 16-byte `MD0-SYSV-LP64-NR` marker at DOS header offset `0x24` and in [link-only inputs](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/tools/build/x86_native.py#L75-L106). Its [one-section program](https://github.com/Mega-DOS/Core/blob/d3f615db45204d9ce532de24ea6b294a55e331d7/monitor/docs/program.md#accepted-image) exercises a smaller profile. Rebuild those fixtures for the new record. The [first independent kernel](#first-independent-kernel) binds the experimental numbers below. [Wayfinder #23](https://github.com/Mega-DOS/Design/issues/23) retains the wider assignments, archive profile and independent tool exchange.
 
 ### Distinguishing Mega-DOS from Windows
 
@@ -137,6 +137,94 @@ Supply a replaceable, working 16-bit DOS stub. It must identify Mega-DOS and exi
 
 **Before freezing ABI 1.** Publish the exact record and section layouts, relocations with range and overflow rules, archive indexes, placement constraints, rejection cases and complete byte examples. A second implementer must be able to assemble, link, inspect and load the examples using the documentation alone. Exchange inputs in both directions. Distinguish a well-formed unsupported target from a malformed file.
 
+### First independent kernel
+
+[Design #49](https://github.com/Mega-DOS/Design/issues/49) binds the first AMD64 kernel for [Q35 path 5](#q35-path-5). Build the [restricted outputs](06-base-languages.md#first-independent-kernel-build) separately. The disk loader prepares the in-memory image and jumps directly to the kernel’s entry stub. Image `go` does the same without firmware. [ADR 0008](../adr/0008-bootstrap-handoff.md#what-belongs-to-the-first-independent-kernel) explains the temporary driver packaging.
+
+**One writer and two readers.** The writer reports the layout it emitted. One bounded reader operates on a stable byte source with an exact length, independent of EFI I/O and monitor buffers. Link it into each producer. A second, offline inspector decodes the file independently. Share the specification and fixtures. Neither reader uses the writer’s layout code or the other reader’s parser. Compare all three reports before publishing.
+
+| Target | Identification |
+| --- | --- |
+| Outer firmware application | AMD64 PE32+, EFI subsystem **10**, EFIAPI entry. Check under A3, including its own relocation needs. Never accept it as the kernel. |
+| Kernel file | AMD64 PE32+, provisional subsystem **`0x444D`**, only binary role **`0x08`**. Use the [allocation review](#distinguishing-mega-dos-from-windows) before adoption. Repeat the table and registry checks, seek allocation or public collision review and resolve conflicts before freezing. |
+| Loaded kernel | One A4 module with a nonzero local ID, **directory role 1**, absolute stub entry and zero recipe fields. Map the meanings explicitly. The embedded driver is data here. |
+
+**Header.** Use exactly the first 160 bytes of the [Core ABI 0 stub](https://github.com/Mega-DOS/Core/blob/542a3c1dd741ebc2d05e34d4844b1a269c149271/tools/build/program.py#L20-L34) for this experiment. At offset zero write `MZ`, followed by 13 little-endian 16-bit words (decimal) `160 1 0 4 16 65535 6 256 0 0 0 64 0`. Put a 32-bit `0xC0` at `0x3C`. At `0x40` put `0E 1F BA 0E 00 B4 09 CD 21 B8 01 4C CD 21` followed by the two default ASCII lines above, each ending in CR LF, then one `$`. Zero all other bytes through `0x9F`.
+
+Require this [record](#identifying-a-native-binary) at `0xA0` and `PE\0\0` at `0xC0`. Use schema 1, length 32, ABI 0 and AMD64. Data model 1 means LP64. Convention 1 selects A1 System V AMD64 without a red zone. Set only the kernel role, with flags and all three masks zero. No extra CPU, runtime or loader features are admitted. Check the base machine requirements independently. Reject a selected object requiring more. Check the entire stub and reject extra declarations. Never search sections for the marker. Even a complete record in a resource cannot replace the canonical declaration.
+
+```text
+4D 65 67 61 2D 44 4F 53  01 00 20 00 00 00 64 86
+01 01 08 00 00 00 00 00  00 00 00 00 00 00 00 00
+```
+
+**Exact PE subset.** Use little-endian values. All unprefixed offsets are decimal. Zero all unspecified header fields and header padding. Check every addition, alignment, count and span before use, including actual source length.
+
+At file offset 196 put the 20-byte COFF header. Require machine `0x8664`, 1–4 sections, optional header length 240, characteristics `0x0023` (executable, large-address aware, relocations stripped). No timestamp or symbols. The following offsets are relative to the optional header at file offset 216.
+
+| Offset | Field width | Value |
+| --- | --- | --- |
+| 0 | 16 bits | PE32+ magic `0x20B` |
+| 4, 8, 12 | 32 bits each | Raw code size, sum of raw initialized data sizes, separate `.bss` virtual size. Absent sections contribute zero. |
+| 16, 20 | 32 bits each | Entry RVA and code base RVA `0x1000` respectively |
+| 24 | 64 bits | [Image base](#fixed-placement-on-q35) `0x400000` |
+| 32, 36 | 32 bits each | Section alignment 4,096 and file alignment 512 or 4,096 |
+| 56, 60 | 32 bits each | `SizeOfImage` and `SizeOfHeaders` |
+| 68 | 16 bits | Native subsystem `0x444D` |
+| 72, 80 | 64 bits each | Identical [bootstrap stack allocations](#initial-stack-size) |
+| 88–239 | 152 bytes | All zero, including heap sizes, directory count and all directory slots. No imports, TLS or load fixups. |
+
+Section headers start at file offset 456. For each 40-byte row use the zero-padded eight-byte name, then 32-bit virtual size, RVA, raw size and file offset at 8, 12, 16 and 20. Zero bytes 24–35. Require the exact 32-bit characteristics at 36. Use each section at most once in the following order. Require nonempty `.text`. Omit other empty sections.
+
+| Name | Characteristics | Initialized length | A4 rights |
+| --- | --- | --- | --- |
+| `.text` | `0x60000020` | Virtual size | 5 (RX) |
+| `.rdata` | `0x40000040` | Virtual size | 1 (R) |
+| `.data` | `0xC0000040` | Smaller of raw and virtual sizes | 3 (RW) |
+| `.bss` | `0xC0000080` | Zero | 3 (RW) |
+
+Start the file walk at the section table end rounded up to file alignment (`SizeOfHeaders`). Pack raw spans consecutively to exact EOF. For `.text` and `.rdata`, raw size equals virtual size rounded up to file alignment. For `.data` allow a positive aligned raw size up to its own virtual size rounded up to file alignment. A folded zero tail starts with any zeros emitted inside the raw span. For `.bss` require raw size and file offset zero. Start the RVA walk at `0x1000` and advance by each virtual size rounded up to 4096. End exactly at `SizeOfImage`. Require the entry RVA inside initialized `.text`. Match the exact stub target against the checked build. No overlap, gap between sections, trailer, or rebasing.
+
+**Build identity.** Each identity in A4 `BLDS` is the 32-byte raw SHA-256 digest of its own final file. The producer comes first, followed by the selected kernel. This gives a 72-byte body (8 + 32 + 32). Hash every byte including headers, padding and embedded data. On disk identify the final EFI file before firmware relocation, using separately recorded build evidence for the selected boot file. On warm entry identify the outgoing monitor by the original kernel digest retained in protected storage on admission. Never hash mutable live pages to recover a file identity. No file embeds its own digest.
+
+For either origin, obtain the expected kernel length and digest from the independently checked build selection. Require them to match the complete stable input, even for an upload. Bind the driver’s own identity, extent and entry, link map, stack budgets and proofs to the selected artifacts in separate build evidence. Neither a recomputed label supplied by the candidate nor an ABI match establishes selection or authenticity. Compare the placed bytes and mappings separately under [A4](#last-check-before-the-jump).
+
+**One description.** Compare file length and digest, ABI fields, subsystem, base, alignments, header and image sizes, absolute entry, stack bytes and ordered sections. For each compare name, file offset, raw size, RVA, initialized length, virtual size, page extent and rights. Verify all mapped bytes including zero-fill. Stage the candidate and its evidence separately. Replace the working set together only after agreement and the restricted build checks. On any error report the first failed check and preserve the previous file and evidence byte for byte. Preserve the [separate semantics of submitted `go`](07-microkernel-and-hal.md#placing-and-starting-a-replacement).
+
+### Fixed placement on Q35
+
+Limit the whole file to **2 MiB** so it fits the [empty upload pool](https://github.com/Mega-DOS/Core/blob/542a3c1dd741ebc2d05e34d4844b1a269c149271/monitor/docs/operator.md). Check actual free buffer space independently. Use the **4 MiB** physical and linked window [`0x400000`, `0x800000`). Both [captured Q35 layouts](https://github.com/Mega-DOS/Core/blob/542a3c1dd741ebc2d05e34d4844b1a269c149271/microkernel/docs/placement.md#repeat-the-two-q35-cases) show 1,024 conventional frames here, within [`0x382000`, `0x800000`) with attributes `0xF`. ACPI NVS begins at the limit. These are measurements of older boots. Repeat the check against actual ownership.
+
+1. Require `ImageBase = 0x400000` and `SizeOfImage ≤ 0x400000` including the unmapped header page. The exact physical destination is [`0x401000`, `ImageBase + SizeOfImage`). Leave the header virtual page unmapped. Check incoming virtual conflicts separately. Keep permanent allocations outside the window. An unrelated physical pin beyond this destination stays charged and can block a larger replacement.
+2. Before writing one byte, reclaim and reserve **every** destination frame under [K1](07-microkernel-and-hal.md#placing-and-starting-a-replacement). Reject a hole, unsafe RAM, a single remaining owner, a live source alias or insufficient capacity. Protect the active transfer code, stack, tables, exception path, handoff, scratch and device claims. When old and new kernels share linked addresses, use a transfer path reachable under both translations outside the conflicting virtual range. Keep current and incoming translations valid through the switch. Never assume a virtual address identifies free physical backing.
+3. Clear destination pages with execution disabled. Copy only initialized bytes at the declared RVAs. Keep file padding private and zero the remaining virtual bytes and unused page tails. Remove writable aliases before making code executable. Verify final bytes, permissions and stub address. Only the mapped sections appear as identity-mapped A4 kind 6 pages. Keep the complete source stable for [A4’s last check](#last-check-before-the-jump).
+4. Before offering a prompt, reserve distinct backing outside the window for **all** mapped pages. Quiesce mutations and device access, copy the current contents, verify and switch all mappings together at unchanged linked addresses. Keep switch code, stacks, fault handling and tables safe during the change. Enforce the same permissions and alias checks. Retire stale translations and every remaining CPU and device reference before releasing the originals. Failure to establish a safe move stops startup.
+5. Count unique physical frames in each phase under [M3](02-reference-machine.md#m3--physical-accounting). At full size charge up to 1,023 incoming frames plus 1,023 resident copies during the move. Add retained RAM and all other live backing including any previous system, source, new stacks, transfer state and tables. A source already inside the outgoing monitor pool adds no second charge. Release A4 workspace as a group under [its own rules](#firmware-ranges-and-current-ownership). Do not count reclaimed window space until it is actually free.
+
+### Kernel byte example
+
+Use this synthetic input for [Core #54](https://github.com/Mega-DOS/Core/issues/54). It traps deliberately. It exercises the format without supplying a working kernel, driver or stack proof. Use the exact header above with file alignment 512, entry RVA `0x1000`, both stack fields 16,384 and zero file padding. Four rows end at 616. Headers round to 1,024 bytes. The file is 2,560 bytes. `SizeOfImage` is `0x204000`.
+
+| Section | File offset | Raw | RVA | Virtual bytes | Contents before padding |
+| --- | ---: | ---: | --- | ---: | --- |
+| `.text` | 1,024 | 512 | `0x1000` | 9 | `E8 02 00 00 00 0F 0B 0F 0B` |
+| `.rdata` | 1,536 | 512 | `0x2000` | 32 | Copy the ABI record above with its role byte changed to `04` as inert test data |
+| `.data` | 2,048 | 512 | `0x3000` | 3 | `11 22 33` |
+| `.bss` | 0 | 0 | `0x4000` | 2,097,152 | No file bytes |
+
+The file SHA-256 in hex is `eb9761271869cb425ca852cf637f2cd3b72f81b5f57a023f02b03ecb3b0800ac`. At `0x401000` the call targets `0x401007`, with a trap at the return site `0x401005`. The contiguous initialized and zeroed pages [`0x401000`, `0x604000`) hash to `6403ee141fd1e0af0a8ad11f15a12e84c89be1093bb4214e9cad27edec86805f`. The two image copies together occupy 1,030 frames. A separate page-aligned source takes one frame and the example stack four. These figures exclude all other live claims.
+
+**Six separate refusals.** Start each with the original bytes. Offsets and replacement bytes below are hexadecimal. Test both parsers directly so a digest mismatch cannot hide a missed structural check.
+
+| Fault | Change | First violated rule |
+| --- | --- | --- |
+| Stale ABI | `AC ← 01` | Generation must be zero |
+| Substituted role | `B2 ← 01` | A command cannot enter as a kernel |
+| Decoy | Copy the original 32 bytes at `A0` to `600`, then zero `A0` | The only declaration belongs immediately before PE |
+| Unsafe permissions | `1EF ← E0` | Writable executable text |
+| Entry past initialized code | `E8 ← 09` | RVA `0x1009` is the first byte of file padding |
+| Load fixup | Put `06 00 00 00` at `144` and `00 20 00 00 0C 00 00 00` at `170` | A base relocation directory is unsupported |
+
 ### Initial stack size
 
 For [restricted builds](06-base-languages.md#c1--what-the-bootstrap-must-build), the linker checks the explicit stack budget under [09 N3](09-native-tools.md#explicit-stack-budgets). Programs outside the proof requirement, including unselected Executive services and the native tools, supply a stack allocation size without a static proof. Both use the same launch interface. The call graph and proof stay in the build.
@@ -144,6 +232,8 @@ For [restricted builds](06-base-languages.md#c1--what-the-bootstrap-must-build),
 For a Mega-DOS user program, round the initial thread’s requested size up to a whole target page. Write that same byte count into both [PE32+ optional header fields](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#optional-header-windows-specific-fields-image-only), `SizeOfStackReserve` at offset 72 and `SizeOfStackCommit` at offset 80. Both are little-endian `u64` values relative to the optional header. A native unit manifest supplies the same size. Exclude the guard page.
 
 The loader must reject truncated fields, zero, unequal or unaligned sizes, and any size that cannot be represented or mapped safely with its guard. A user module selected during boot carries the validated size in its A4 startup recipe so it can start after the loader retires. A5 uses this size for the initial thread only.
+
+For the [first independent kernel](#first-independent-kernel) use those same two PE fields for the **bootstrap stack only**. Require both to match the checked build’s positive, page-rounded bootstrap budget. Each producer reserves exactly that much fresh usable backing as A4 kind 4 and leaves a separate lower virtual guard unmapped under Mega-DOS mappings. Verify capacity, guard and the A3 stack top before transfer. Budget the loader, later kernel stacks, separate entries and emergency stacks independently. No user launch recipe supplies this stack.
 
 ## A3 · Disk loader entry and kernel entry
 
@@ -552,6 +642,9 @@ The proposed `svc #0` used `x8` for the selector, `x0–x7` and `x9–x10` for t
 | 04-AF · A4 | Truncate a path, change its namespace to zero, corrupt the primary header CRC or extend the ESP past the usable bounds. Separately change only the native partition array. | Bad source evidence fails admission. An array mismatch with a sound copied header fails the independent read. Withhold the block and writes. |
 | 04-AG · A4 | Report an absent display with a zeroed `DISP` body, lose the mode on warm entry, then advertise a one-byte-short extent. Remove COM1 with and without a screen. Exercise the HAL and microkernel separately with both devices absent. | Serial alone supports the monitor. Malformed mode evidence fails. An absent UART prevents this monitor, even with a display. Core mechanisms and safe stop still work without either device. |
 | 04-AH · A4 | Mark an XSDT child free, corrupt its checksum, advertise a warm root on disk or change the warm requester. Leave one root word nonzero, a pending APIC vector or a failed drain. Delay the final CPU reference separately. | Refuse unsafe evidence. Keep affected frames charged, with no prompt on failed takeover. Successful warm takeover keeps translation on, proves new walks and releases workspace only after both retirements. |
+| 04-AI · A2 | Compare the writer and both readers on the [kernel byte example](#kernel-byte-example). Repeat with 4 KiB file alignment and a folded zero tail. Inspect the real EFI adapter separately. Try each of the six specified corruptions, a duplicate in the stub, a wrong machine, an ordinary command and the EFI application as a kernel. | All valid reports agree. The literal in constants is inert. Subsystem 10 stays distinct. Both readers reject each malformed or incompatible input independently of its digest. Keep the previous image and evidence unchanged. |
+| 04-AJ · A2–A4 | Use the file and loaded limits exactly, then exceed each separately. Try the example on both Q35 layouts. Pin one page at `0x480000`, then only at `0x604000`. Retry the latter with a full-size image. Deny the resident copy or add a writable alias to live code. | A fitting destination succeeds if all other claims fit. The first pin blocks the example. The second costs one frame and blocks only the larger image. Reject each conflict before overwrite. Preserve the planner’s prior output on refusal. Count both sets of backing through the move. |
+| 04-AK · A2–A4 | Change only file padding, only embedded data, an in-bounds entry, or both stack fields to a different valid allocation. Change one inspector result. Retry with a stale producer identity or a modified placed page. | Padding never becomes visible. Reject changed selection, evidence or placement even when the file parses. No failed build replaces the working artifacts. Require fresh stack backing and verify the original monitor build identity on image `go`. |
 
 For 04-T, 04-W and 04-AC–AH, separate host byte checks from live evidence. For [Core #56](https://github.com/Mega-DOS/Core/issues/56) and [#58](https://github.com/Mega-DOS/Core/issues/58) on each Q35 firmware pair, inspect the actual directory, payload, reservations, device state and entry independently of serial output. Require a fresh prompt and known-block comparison on each valid path. Record changed claims, stack bounds, peak frames and the first failed check. The [existing decoder](https://github.com/Mega-DOS/Core/blob/320aecfa4f19ea7800802e09d4773dbf23ee513f/microkernel/docs/handoff.md) checks directory shape and payload location only. A passing fixture cannot establish guest entry, device retirement or physical hardware behavior.
 

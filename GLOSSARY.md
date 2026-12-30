@@ -466,6 +466,14 @@ The capacity protected from ordinary use so publication, recovery and reclamatio
 
 An intended use of a **program unit**. An object can be eligible for several roles. A linked image declares one. A role conveys no **grant**.
 
+**Build identity**
+
+The identity of one exact build output. Two copies of the same file have the same build identity regardless of **transfer origin**. It conveys no authority.
+
+**Kernel image**
+
+The **program unit** entered by the loader or **machine monitor** to start the **bootstrap core**. A driver carried as data retains its own **binary role**.
+
 **Restricted build**
 
 A build requiring a complete proof of the possible calls and execution stack bounds under [06 C6](docs/specs/06-base-languages.md#c6--recursion-and-assembly). A critical **Executive** service can require this proof even when its language is Objective-C23.

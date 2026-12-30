@@ -10,6 +10,14 @@ Evolve the microkernel, HAL, drivers and service interfaces in place. Keep the d
 
 The private `QMD0` record belongs to the single linked experiment. Retire it at the **earlier** of loading the first startup process or testing an independently built replacement kernel. The disk loader and monitor then share image preparation and the [same kernel entry and handoff](../specs/04-execution-abi.md#bootstrap-handoff). A kernel-only bootstrap has to identify itself explicitly. A missing module must never turn a broken installed boot into an armed monitor.
 
+## What belongs to the first independent kernel?
+
+For [Design #49](https://github.com/Mega-DOS/Design/issues/49), make the [path 5 kernel](../specs/04-execution-abi.md#first-independent-kernel) self-contained through its next image `go`. The loader prepares the in-memory image and jumps directly to the kernel’s entry stub. The kernel can then retire the loader. Link each side with the checks it needs. Keep firmware entry and calls in the adapter.
+
+Carry the separately checked polling NVMe driver as read-only, non-executable kernel data for now. Fetching it from the disk it must first enable would create a circular dependency. Linking its calls into the kernel would put ordinary device operations in ring 0. Pay for the stored bytes and a fresh, isolated user copy when needed. Changing the embedded build changes the kernel file and its identity. A later loader can prepare the selected components in memory and hand control straight to the kernel without preserving this packaging.
+
+Use one fixed entry layout on the two Q35 configurations. Moving the whole mapped image to fresh physical backing before the prompt costs a second set of frames briefly. It keeps linked addresses stable, needs no live fixups and makes room for the next incoming kernel. [A2](../specs/04-execution-abi.md#fixed-placement-on-q35) limits the experiment and requires a new occupancy check on each transfer.
+
 ## What counts as a boot?
 
 [go](../specs/07-microkernel-and-hal.md#placing-and-starting-a-replacement) lets the developer surrender the machine for a quick test. A firmware boot of the same kernel exercises discovery and takeover that an already running monitor cannot reproduce. Keep the [real disk boots](../specs/09-native-tools.md#n5--proving-independence) in both workstation generations. Retire Stage 0 as a build dependency when Stage 1 takes over.
