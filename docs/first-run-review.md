@@ -18,6 +18,8 @@ The [numbered specifications](../README.md#draft-specifications) define the cont
 
 **30 December 2026 · Stage 0 on Q35.** [Boot the monitor](https://mega-dos.dev/docs/quick-start/) and [build COPY from C](https://mega-dos.dev/docs/native-copy/) on one emulated x86-64 CPU with 128 MiB of RAM. The same guest can build [the first version of the new C23 compiler](https://github.com/Mega-DOS/Buildchain/tree/a87cdeaa5b301383b87073e792b1603e64d77258/compiler). We removed the seed compiler before the new one translated 83 programs. All 83 ran on each of two fresh boots.
 
+The [workstation preview qualification](../research/stage0-qualification.md) records the QEMU 10 control, the separate host and guest compiler checks, and the remaining work on [Core #64](https://github.com/Mega-DOS/Core/issues/64) and [Buildchain #21](https://github.com/Mega-DOS/Buildchain/issues/21).
+
 **What still depends on the host?** The host builds the monitor and seeds. For the [three-boot replacement test](https://github.com/Mega-DOS/Core/blob/eb324e30039bfddfb7d7194b389435084feb5703/docs/test/toolchain.md) it carries complete replacement images and original sources across resets. Monitor buffers disappear at reset. We still need to reopen work in a [writable workspace](https://github.com/Mega-DOS/Design/issues/34) and make the [first independent service read](specs/07-microkernel-and-hal.md#k2--from-handoff-to-the-first-independent-read). The full [Stage 0 handoff](specs/09-native-tools.md#stage-0--replacing-the-tools) and [Stage 1 rebuilds](#a-usable-stage-1) remain open. Use disposable QEMU images throughout.
 
 | Question | Evidence | Next test |
