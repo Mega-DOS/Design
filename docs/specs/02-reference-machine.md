@@ -71,6 +71,18 @@ The loader must leave sufficient memory for those first processes and their page
 
 **Identify the boot disk twice.** The loader records the actual boot path under [04 A3](04-execution-abi.md#a3--disk-loader-entry-and-kernel-entry). The HAL independently discovers the PCIe route and binds the DMA requester. The confined storage stack identifies the controller and namespace and reads the partition table itself. For an installation, read the installation records independently. Match the namespace, disk, ESP and installation before allowing ordinary writes. On a temporary Stage 0 disk, verify the authorized workspace and its bounds independently before enabling writes there. A PCI address, drive number, firmware label or matching GUID in isolation is insufficient. On disagreement or ambiguity, withhold writes and report the conflicting identities. Recovery can still inspect the candidates read-only.
 
+### Authorizing the first write
+
+Keep the monitor read and [K2 service read](07-microkernel-and-hal.md#k2--from-handoff-to-the-first-independent-read) read-only. Neither success nor a replacement driver’s verification read grants a write. Start the writable extension from an independently checked plan. Include the trusted launch verifier, controller driver and a separate protected volume service. Retain protected selection evidence and clean restart images independently of the storage services that may fail. Budget these before enabling writes. The earlier module lists and read experiments stay unchanged.
+
+1. Bind a fresh disk session to the live driver and volume service, controller route and requester, namespace, sector size, capacity and media identity. Cross-check native discovery and partition bounds against the boot evidence and selected plan. Verify the installed volume and protected installation records or the explicitly authorized temporary workspace. Report missing, conflicting or ambiguous evidence and keep the disk read-only.
+2. Require a separate grant from the trusted startup authority for this session, volume, purpose and permitted region. Check the driver’s independent observations against that binding. The volume service can now authorize [specific extents](08-disk-and-recovery.md#authorizing-disk-extents) within it. A verified ESP read alone cannot identify a writable workspace.
+3. End the session on reset, removal, a changed namespace or geometry, loss of either service or any gap in continuity. Apply [K6 teardown and reconciliation](07-microkernel-and-hal.md#enforcing-block-grants) before fresh authorization. Matching identifiers can recur on a clone. Disclose that limit. Where the required identity cannot be established, withhold writes even after a matching reread.
+
+**After handoff.** For every system service and replacement, the trusted verifier checks the selected role, revision, dependencies, length and exact bytes against the protected release manifest and snapshot under [05 B3](05-boot-policy.md#b3--decide-which-bytes-may-execute). Check a protected copy and launch only from it. Exclude CPU and device modification through mapping and use. Never reopen by name to load it. A separate valid signature, a successful read or a digest supplied with the file cannot substitute for that selection. The Stage 0 experiment uses independently pinned build evidence and makes no distribution trust claim.
+
+On a mismatch, withhold executable mappings, grants and startup. Discard the tentative image safely. A required failure prevents trial confirmation and invokes the existing fallback or recovery path. A replacement failure keeps the affected service offline subject to K7.
+
 ## M5 · Devices and DMA
 
 When hardware can enforce the scope, rights and lifetime of a live grant, the driver may exercise it directly in user space. If a hardware permission would expose more, narrow the mapping, mediate the operation or decline direct access. Check the effects on the device as well as the address the driver can touch.
@@ -87,6 +99,8 @@ Restrict access to device registers, interrupts and buffers. A CPU memory grant 
 Check the [actual isolation group](https://docs.kernel.org/driver-api/vfio.html#groups-devices-and-iommus), including peers that can communicate outside the remapping unit. Changing the driver or device requires reevaluation. If confinement fails on an essential device and no permitted path exists, the release cannot claim a successful startup.
 
 After cancellation, prevent new submissions. Stop or finish outstanding transfers, retire stale CPU and device mappings and ensure no device still has access before reassigning pages. Retain the physical charge for the entire interval.
+
+Apply the same disk checks on every port. P1 requires effective DMA isolation. Outside P1 recheck the installed distribution approval for the exact driver and device on each boot and replacement under [03 T4](03-installation-trust.md#t4--scope-of-trust). Disclose the wider RAM exposure before using the exception. It changes no disk authority, release check or fencing obligation. If there is no safe transfer path, leave DMA disabled. Withhold writes wherever the storage guarantees cannot be enforced. Apply [K7](07-microkernel-and-hal.md#k7--recovery-or-system-stop) to uncontrolled hardware.
 
 ## M6 · Protection and recovery
 
@@ -131,6 +145,9 @@ Use hardware protections where the port and tools support them. On x86-64, [eval
 | 02-AA · M3, P1 | Start the interactive build with swap disabled. Keep the editor open through a compile error, correction, link and run. | The prompt responds and the edit survives. Any need for swap fails this workload, even if a later run with swap succeeds. |
 | 02-AB · M3, P1 | Check the declared offline reservation across both generations. Try a declaration one page over the ceiling and a larger reservation for the second generation. | Neither qualifies, even if peak use is low. Check resident minima against RAM alone. |
 | 02-AC · M3, P1 | Run the separate RAM volume pressure test. Fill the volume before requesting the link, then reverse the order. Attempt one more page after reaching the limit. | Account for both orders. Refuse unaffordable growth. Verify published bytes, unsaved edits and the previous working output after refusal. |
+| 02-AD · M4 | Complete the first read. Try a write without separate authority, with the wrong workspace bounds, and after a reset with the same identifiers. | No write. Show the independent device and plan evidence and a new verified session before restoring access. |
+| 02-AE · M4 | Substitute an independently signed service after the first read. Then replace the named file after verification. | Reject the wrong selection before launch or trial confirmation. In the second case execute only the protected verified copy. Repeat for a replacement. |
+| 02-AF · M5 | Remove confinement, change one member of an approved pair, or remove the disk fence. | No P1 exception. Outside P1 only the exact approved and disclosed exception can use unconfined DMA. No exception permits an unsafe write. |
 
 ## Stage 0 · Self-hosting tools
 

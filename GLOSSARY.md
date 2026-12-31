@@ -472,6 +472,18 @@ The system service that flattens a native **filesystem object** into a portable 
 
 ### Storage allocation
 
+**Disk session**
+
+One continuous, independently checked binding of a controller and namespace to a medium, its geometry and the storage services using it. A reset ends the session even if the identifiers still match.
+
+**Volume service**
+
+The protected service that owns physical allocation and root publication for a volume. It authorizes **block grants** for the file service and pager. The controller driver enforces them.
+
+**Block grant**
+
+A nondelegable service **grant** for one client to read or write specified extents in one **disk session**. Its immutable list addresses the device in logical sectors. A request selects one extent and a range relative to its start.
+
 **Slab**
 
 A contiguous region of filesystem blocks used to guide placement and combine nearby transfers.
