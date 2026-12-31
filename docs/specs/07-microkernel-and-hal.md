@@ -72,6 +72,12 @@ A developer may want symbolic debugging and tracing while the system runs. Once 
 
 On an armed developer system the privileged machine monitor must diagnose failure before the first process, accept BREAK and provide a panic path with scheduling stopped. These operations must work without a reply from the Monitor job or the Executive. Consumer builds still omit the machine monitor and its entry paths. The debugger, tracing facilities and precise command split are [future work](../future-goals.md#developer-tools-and-other-environments).
 
+#### The workspace client
+
+Keep [direct buffer launches](#running-tools-from-memory) independent of file services. For file commands use one small protected client for both the [RAM workspace](11-datasets.md#the-first-ram-workspace) and [disk workspace](08-disk-and-recovery.md#d15--first-writable-workspace). Check each operator request against the granted file operations, named buffers and permitted transfer direction. Reuse counted streams. Charge both copies while live. Preserve pins through suspension and retire access before reuse. Keep paths, allocation and publication in the existing services. No command interpreter or build transformation belongs in this client.
+
+Dispatch file work only with scheduling and its services running. Leave stopped inspection before making a request. Report unavailability if they cannot run. BREAK, panic and failed-launch diagnosis must never wait for this process. On interruption preserve the distinction between a complete buffer, an incomplete transfer and a save awaiting reconciliation. With explicit owner rights the client may commit, close or abort the designated draft on request. Give the tool no such right. Require separate authorization to [select a working toolset](09-native-tools.md#selecting-a-working-toolset).
+
 #### Running tools from memory
 
 The monitor owns a flat set of named memory buffers. Names are case-sensitive ASCII with no paths or directories. Preserve the spelling on both consoles. Keep buffers until explicit removal, destructive replacement or reset, independently of the programs that use them. Resolve names at launch and pass the selected streams through the ordinary [A5 launch record](04-execution-abi.md#launch-record). A program receives only its granted operations. It gains no authority to look up another buffer by name.
@@ -285,6 +291,8 @@ For [P1](02-reference-machine.md#p1--two-workloads-to-demonstrate), count all ke
 **Page ownership.** The pager tracks which slots contain valid pages for this boot. Start a new boot with every slot invalid and prevent stale bytes from reaching a new user. Slot updates require no filesystem allocation or publication. The [file reservation](08-disk-and-recovery.md#vm-dataset) persists independently. A file service restart permits uninterrupted paging while the pager, its independent grant, the driver and the device remain healthy. Loss of the live slot map during this boot is an integrity failure. Unless ownership can be independently reconstructed, enter emergency recovery or stop under K7.
 
 Keep the slot map and independent evidence of page identity, ownership and integrity resident. File service loss alone leaves the [block grant](#enforcing-block-grants) usable while the volume service and disk session remain healthy. After session loss, suspend paging. Verify the same durable reservation, reconcile interrupted transfers and prove each live page against the pager’s own evidence before resuming with fresh grants. Lost or uncertain live pages require emergency recovery or stop under K7. Reboot starts with no valid slots.
+
+For the [Stage 0 retry](02-reference-machine.md#when-the-tools-exceed-ram), use this same Executive pager and a narrow eligibility policy. Only ordinary private, unpinned tool working data may move, determined by mapping and lifetime. Keep code, stacks, shared and active transfer pages, monitor buffers, services, paging and recovery state resident. The stopped monitor reports an absent page as unavailable. It never calls the pager. The initial memory-only tool tests still run fully resident.
 
 ### Retaining a grant chain
 

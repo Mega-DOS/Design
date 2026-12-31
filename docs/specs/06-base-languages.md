@@ -39,13 +39,16 @@ Use C23 and necessary assembly for the initial platform and toolchain under [#20
 | Output | C6 stack proof | Reason |
 | --- | --- | --- |
 | Boot program, HAL, microkernel and machine monitor | Required | Privileged execution, including the firmware adapter, native entry, traps, interrupts and emergency paths |
-| Executive supervisor | Required | Containment and recovery when another service fails |
+| Executive supervisor | Required | Startup, verification, containment and recovery when another service fails |
 | NVMe driver | Required from the first read | The controller can alter persistent storage even when a client requested only a read |
-| File service with persistent storage | Required | Publication and recovery protect the last working files |
+| File service | Required from the first independent disk read | Verifies the disk report before exposing bytes. Later enforces file rights and save outcomes. |
+| Volume service | Required from first writable storage | Authorizes extents and protects the allocation history and published roots |
+| Workspace client with save authority | Required | Can replace persistent files on the operator’s behalf |
+| Pager when enabled | Required | A stale or lost page can corrupt live work or defeat containment |
 | Serial driver and console service | Exempt while the HAL retains independent emergency console access | The armed monitor must still handle failure with both processes stopped |
 | Compiler, assembler and linker | Ordinary programs | Their failure can discard a build attempt while preserving the last working output |
 
-Cross-building a critical output leaves its proof obligations intact. Cover every entry and all linked support, including shared helpers, under [C6](#static-stack-bounds). Classify a combined RAM and disk file service as one critical output.
+Cross-building a critical output leaves its proof obligations intact. Cover every entry and all linked support, including shared helpers, under [C6](#static-stack-bounds). A separate RAM-only file service can remain ordinary while it has no persistent or recovery duties. Check a combined RAM and disk service as a whole. Likewise check the entire shared client build that can hold save authority even when using it with RAM alone.
 
 ### First independent kernel build
 
@@ -67,6 +70,40 @@ Include the bounded image reader, identity checks, placement, handoff constructi
 3. Compare the bound with the explicit budget **before** rounding. Report the first unproved step and every affected entry. Reject missing or over-budget paths, including an unknown platform cost. Preserve the working artifacts and matching evidence. [Core’s earlier checks](https://github.com/Mega-DOS/Core/blob/542a3c1dd741ebc2d05e34d4844b1a269c149271/docs/tools/build.md#stage-0-critical-programs) used 4 KiB on the adapter side, 16 KiB per kernel stack and 4 KiB for the driver. These are comparison points only. Neither a sampled peak nor a successful load proves a bound.
 
 Keep the general source-selection and stack proof rules in [#24](https://github.com/Mega-DOS/Design/issues/24). The [A2 fixture](04-execution-abi.md#kernel-byte-example) tests file handling only.
+
+Record the last verified entry and the first missing bound. For example, the [combined Core control](https://github.com/Mega-DOS/Core/blob/f9755de09f18655290646b8d1c50afc760c83ead/docs/tools/build.md#why-the-critical-build-refuses-output) stops at firmware stack cost and possible re-entry. Its local frame sizes and successful launches cannot discharge the independent builds’ obligations.
+
+### Removing a component
+
+For [#20](https://github.com/Mega-DOS/Design/issues/20), remove each item in turn, including any substitute hidden in a seed, service, generated table or linked library. Record the first operation lost. An unsafe operation must refuse before exposure. Check the remaining independent operations as well. Use the [first build evidence](#first-independent-kernel-build) above for **every** restricted output below. A row describes a required function. It need not create another binary.
+
+**Boot and monitor.** Without the Microsoft x64 adapter there is no firmware entry or call. Without the native loader’s C23 readers, placement or transfer checks there is no safe kernel jump. Keep assembly for the ABI bridges, stack switch, privileged CPU operations, trap entries and returns where C cannot express them. Without the stub there is no first native call. Without the HAL there is no protected takeover. Without the microkernel there is no isolated launch. Without the armed monitor there is no early diagnosis. Remove its buffers or counted stream handling and `run` fails. Remove its image checks and `go` fails. Remove the polling resource and lose the path 5 block probe. Removing the optional Monitor job must leave BREAK and failed-launch diagnosis intact.
+
+**First service read.** Keep the [path 6](07-microkernel-and-hal.md#redeeming-a-startup-recipe) six-module plan separate from path 5. Retain the kernel with the monitor, clean templates and each live private instance. Charge stacks, queues, control records, mappings and pinned pages through safe release. No embedded polling fallback, pager, volume service or workspace client participates in this read.
+
+| Protected process | C23 entries and linked support to exercise | First loss |
+| --- | --- | --- |
+| 2 · Supervisor | Initial client entry, recipe redemption, status after interruption, connection, sector request and comparison, fault handling, stop and separately authorized replacement | No checked startup of 3–6 or independent client |
+| 3 · Serial driver | Startup, HAL byte interface, service loop and shutdown | No isolated serial transport |
+| 4 · Console service | Startup, connections, formatting, byte calls and error reply | No service console or contained failure report there |
+| 5 · Interrupt NVMe driver | Binding, identify, queues, submission, interrupt drain and acknowledgement, report construction, seal, rebind and fault cleanup | No fresh interrupt-backed read |
+| 6 · File service | Client and worker entries, nested call, report mapping, disk, CRC and GPT checks, sector copy, grant reply and unwind | No verified LBA 2048 result |
+
+**RAM workspace.** Before depending on disk writes, exercise the [separate RAM file service](11-datasets.md#the-first-ram-workspace) and workspace client. Exercise directory lookup, open, bounded stream I/O, replacement and cleanup. Remove the service and lose named exchange between tools. Flat monitor buffers still work. A reset loses RAM files.
+
+**Writable workspace.** Use the [independent startup material](02-reference-machine.md#authorizing-the-first-write) for this extension. The kernel starts the checked supervisor. That supervisor verifies each subsequent system service and replacement against the selected release, including role, revision, dependencies, length and digest. Protect the verified bytes through use. The kernel checks and enforces the exact executable mappings and grants. Reopening a name or accepting another signed build fails the check. Keep clean restart material independent of the storage services. Account for verification, failed launch and recovery on the existing supervisor’s stacks.
+
+| Additional or extended path | C23 entries and linked support to exercise | First loss |
+| --- | --- | --- |
+| Separate volume service | Mount, metadata and replica checks, allocation, extent issue and withdrawal, validation of sealed references, ordering, root and receipt publication, recovery | No authority for private writes or durable switch |
+| Storage driver | [Block grant](07-microkernel-and-hal.md#enforcing-block-grants) collection, range and direction checks, copying, completion, revocation and fence coordination | No enforceable physical write boundary even with DMA protection |
+| File service | Bounded lookup, open and sharing, streams, revision checks, scratch, save and abort, receipt query and reconciliation | No authorized file save or reopen after reset |
+| [Workspace client](07-microkernel-and-hal.md#the-workspace-client) | Operator request, grant checks, counted copies, result checks, explicit save, interrupted reply and cleanup | No operator file transfer. RAM and disk share this path. Direct buffer tests remain available. |
+| Optional [pager](07-microkernel-and-hal.md#k3--memory-and-authority) | Fault service, eviction, slot and integrity checks, storage calls, return, cancellation and restart validation | No extra backing in the authorized offline retry. Removing it must still permit the RAM-only attempt. |
+
+Keep the platform on these paths resident. Include emergency and supervisor capacity, storage and DMA teardown, and the complete pager path when enabled. For each service inventory its user entry, worker, notification, reply, failure and exit paths. Include the actual assembly for entry, system calls and device barriers, and all linked C helpers for grant decoding, copying, arithmetic, checking and diagnostics. Trace the kernel side of each crossing separately. Count parked frames and simultaneous stacks on both sides, including the blocked supervisor and nested file request. Prove each restricted stack from its own entries. A blocked call cannot supply the worker or memory needed to unwind it.
+
+**Replacement and beyond.** Everything above may remain cross-built for the [local replacement](09-native-tools.md#local-replacement-inventory). Keep the operator’s local recipe, the three tools, their original inputs and all required build operations available without any editor, debugger, trace service or graphical report. Give ordinary programs measured guarded stacks and account for their arenas and the live copies of input and output. Keep generic launch, storage and byte operations separate from build decisions. The [first workstation](09-native-tools.md#building-the-first-workstation) adds its own interfaces, languages, drivers, tools and services. Revisit every critical designation there. [#39](https://github.com/Mega-DOS/Design/issues/39) owns that full inventory.
 
 ### Checking an object’s roles
 
@@ -350,5 +387,7 @@ Use a restricted build for C6 proof tests unless the case specifies another targ
 | 06-AA · Stage 0 | Link an unbounded recursive helper first into the ordinary compiler, then into each critical output. Stop the serial driver and console service and request BREAK on an armed machine. | Ordinary compilation permits recursion. Each critical link rejects the unbounded path even in a cross-build. The HAL and machine monitor still accept BREAK and report the failure. |
 | 06-AB · C1, C6 | Audit all three path 5 outputs. Omit a bridge cost, assembly target, nested handler, parked frame, emergency path or driver helper in separate builds. Exceed an exact budget by one byte without changing page count. | Identify the affected path and reject each deficient build before publication. A complete exact fit passes. Preserve the last working outputs and evidence. |
 | 06-AC · C1 | Retire the loader. Exercise the monitor, a fresh isolated NVMe read, cleanup and image replacement. Substitute a callback into the loader or executable kernel mapping of the embedded driver. | No firmware call or live loader dependency. Charge both driver copies while live. Reject each substitution. Require actual guest evidence separately. |
+| 06-AD · Stage 0 | Apply the [removal test](#removing-a-component) one dependency at a time, including generated and linked support. Repeat 07-AR without the Monitor job. Stop scheduling for BREAK. Restore scheduling and repeat the read without any writable extensions. | Identify the first unavailable operation. Independent diagnosis survives the loss of user processes. No service substitute, hidden polling path or implicit write authority. |
+| 06-AE · C1, C6 | Omit the file verifier’s failure edge, the shared client’s save path, the volume service’s recovery stack and the optional pager’s blocked I/O support in separate proofs. Test the separate ordinary RAM service. | Refuse each incomplete critical build. Report the affected entry and preserve prior evidence. The ordinary service needs no C6 proof while separate and free of these duties. |
 
 **Next evidence.** Build representative loader, parser and service routines. Measure the cost of the largest inputs and identify which missing C23 facilities in the native compiler block each input. Evaluate a new restriction only if a specific risk or cost warrants it under ADR 0002.

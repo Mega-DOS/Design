@@ -133,7 +133,7 @@ Purging a buffer inside an ordinary guarantee must leave the full guarantee avai
 
 #### Enabling reserved swap
 
-Every boot starts with RAM alone. [Stage 0](02-reference-machine.md#stage-0--self-hosting-tools) stays resident throughout. From Stage 1 onward, after the first independent storage read, the system may add reserved swap from the [VM dataset](08-disk-and-recovery.md#vm-dataset) once the [resident paging path](07-microkernel-and-hal.md#k3--memory-and-authority) is ready. Existing grants stay unchanged until a job requests an increase.
+Every boot starts with RAM alone. Stage 0 stays resident except for a separately authorized [offline replacement retry](02-reference-machine.md#when-the-tools-exceed-ram). In that retry and from Stage 1 onward, after the first independent storage read, the system may add reserved swap from the [VM dataset](08-disk-and-recovery.md#vm-dataset) once the [resident paging path](07-microkernel-and-hal.md#k3--memory-and-authority) is ready. Existing grants stay unchanged until a job requests an increase.
 
 For [P1](02-reference-machine.md#p1--two-workloads-to-demonstrate), use `S = 0` throughout interactive work. Only the offline rebuilds may use the declared allowance. Apply the ceiling once across all jobs. Space reserved on disk contributes nothing to admission while swap is disabled.
 

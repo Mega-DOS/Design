@@ -584,9 +584,13 @@ The one-time **bootstrap system** on which the native toolchain first achieves *
 
 The part of **Stage 0** that boots the machine, runs programs and supplies ordinary input, output and storage. It can remain cross-built while the **native toolchain** replaces itself.
 
+**Workspace client**
+
+The protected **Stage 0** process that carries the operator’s file requests to the RAM or disk workspace and transfers bytes to and from monitor buffers. Saving a draft requires explicit owner authority. Selecting a working toolset needs a separate grant.
+
 **Native toolchain**
 
-The compiler, assembler, linker and indispensable support that run on Mega-DOS to turn the original sources into working replacements. A required build transformation belongs to this set even when a service performs it.
+The compiler, assembler, linker and indispensable support that run on Mega-DOS to turn the original sources into working replacements. A required build transformation or build-specific check belongs to this set even when a service performs it.
 
 **Stage 1**
 
