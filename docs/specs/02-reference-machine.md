@@ -149,6 +149,7 @@ Use hardware protections where the port and tools support them. On x86-64, [eval
 | 02-AE · M4 | Substitute an independently signed service after the first read. Then replace the named file after verification. | Reject the wrong selection before launch or trial confirmation. In the second case execute only the protected verified copy. Repeat for a replacement. |
 | 02-AF · M5 | Remove confinement, change one member of an approved pair, or remove the disk fence. | No P1 exception. Outside P1 only the exact approved and disclosed exception can use unconfined DMA. No exception permits an unsafe write. |
 | 02-AG · Stage 0 | Remove the pager and attempt the complete offline tool replacement. If memory runs short, repeat on the same configuration under the [retry rules](#when-the-tools-exceed-ram). Try an extra page, a larger second allowance, unverified slots, a pinned page and a fault with scheduling stopped. | Record both runs. Refuse unjustified capacity or eviction. Only ready backing counts. No stopped path needs a page-in. Keep 02-AA and 02-AB independent. |
+| 02-AH · M3, P1 | Compare the [same successful translation](../../research/memory-targets.md#a-warning-on-a-successful-translation) against two planning targets. Separately add a physical page above 128 MiB or enable swap during interactive work. | Report the owner, target, measured peak, reserve, difference and pending review. Keep the valid translation. Neither altered run qualifies. Report the Stage 0 retry and Stage 1 offline comparison separately. |
 
 ## Stage 0 · Self-hosting tools
 
