@@ -378,6 +378,14 @@ The identity of one attempt to publish an **atomic save** within a filesystem. A
 
 Durable evidence that a particular **save ID** published a particular **object revision**. The filesystem retains this evidence for a bounded history of saves.
 
+**Candidate list**
+
+The build’s protected account of the exact tools, inputs and instructions for a Stage 0 trial, including the confirmations it obtained. Listing an **object revision** does not keep its contents available.
+
+**Selected toolset**
+
+The complete working set explicitly retained for Stage 0 recovery, including the exact **object revisions** of its tools, original inputs and build instructions. It can survive replacement of their ordinary names and expiry of their **save receipts**.
+
 **Access mode**
 
 The operations requested when creating an **open**. A delegated **grant** on that open may permit fewer operations.

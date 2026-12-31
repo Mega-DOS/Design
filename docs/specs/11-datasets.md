@@ -12,7 +12,7 @@ An assembler finishes and exits. The linker starts later, opens the object by na
 
 Support just the operations the build exercises. Start with a single writable tree, bounded names and lookup, directory traversal, creation, reading, writing, seeking, replacement and deletion. Give independent opens independent positions. Test an include, an object, a temporary file and a replaced executable. Keep monitor inspection available without a healthy file service. Cross the boundary by granting or copying a particular input or output. Never require the monitor to mount the tree or a process to inspect another process’s virtual memory.
 
-Reuse the native object, tree and transaction code as it becomes available. The [first disk workspace](https://github.com/Mega-DOS/Design/issues/34) can have its own temporary format. Stage 0 can do without snapshot administration, service restart with preserved contents, paging, replication and the final disk format.
+Reuse the native object, tree and transaction code in the [first writable disk workspace](08-disk-and-recovery.md#d15--first-writable-workspace). Disk adds durable saves, protected metadata and recovery of a selected toolset. RAM publication stays volatile. Neither workspace requires snapshot administration, paging or the final installed disk format.
 
 ## The permanent RAM volume
 
