@@ -430,6 +430,14 @@ The switchable [text presentation](docs/specs/12-streams-and-pipes.md#presentati
 
 A bounded, one-way [stream](docs/specs/12-streams-and-pipes.md#live-pipes) that lets writers and readers work concurrently. Writers can have to wait for readers to make room.
 
+**Pipeline**
+
+A group of commands connected by **pipes**, with a common startup, cancellation and result policy. Each command is a stage with its own **launch attempt**.
+
+**Pipeline coordinator**
+
+The shell or build responsible for starting a **pipeline** and accounting for its stages. Its authority to cancel the pipeline’s **job** is separate from any right to publish an output.
+
 **Virtual stream**
 
 A **stream** whose bytes an **access method** supplies from one or more source **streams**. Examples include an embedded thumbnail and an **architecture slice** of a packed **universal binary**.

@@ -80,7 +80,7 @@ Enhanced transport requires explicit agreement at both ends. Metadata can descri
 
 ## Live pipes
 
-**Q82–Q89.** An Executive service owns a bounded, ordered, one-way byte queue. The launcher arranges a read grant and one or more write grants. Charge storage and pending work to the sponsoring job at admission. Establish the budget before starting the group. No hidden spool, unbounded growth, seek, replay or record boundaries. Running one tool to completion with a named intermediate remains a distinct operation.
+**Q82–Q89.** An Executive service owns a bounded, ordered, one-way byte queue. The [pipeline coordinator](10-executive-and-dos.md#starting-a-pipeline) arranges a read grant and one or more write grants. Charge storage and pending work to the sponsoring job at admission. Establish the budget before starting the group. No hidden spool, unbounded growth, seek, replay or record boundaries. Running one tool to completion with a named intermediate remains a distinct operation.
 
 | Connection | Writers feeding the next stage’s `i` |
 | --- | --- |
@@ -90,7 +90,20 @@ Enhanced transport requires explicit agreement at both ends. Metadata can descri
 
 A merged pipe combines accepted bytes. Copying a binding does not duplicate the bytes into two sinks. Preserve order within each writer. Order between writers follows acceptance. Check that every intended edge still has a reader and a writer. Reject orphaned ends, contradictory connections and incompatible formats before launch or file mutation. For example, `a | b <other` would strand the producer.
 
-**Open syntax detail.** One option is to connect pipes before applying each command’s explicit redirections. Keep the precedence of `a e>&o | b` open until tested. Use `a oe| b` for the unambiguous request to merge both roles.
+### Pipeline wiring
+
+**Connect first, then redirect.** Plan every pipe before evaluating each command’s explicit redirections [left to right](#names-and-redirection). Copy the binding as it stands at the copy, including its presentation. Check every instruction, including an absent copy source. Only open destinations retained by the final bindings. Validate the entire group before running a command or changing a destination. Require an intended reader and at least one surviving writer on every edge, compatible formats and authority for each use. A coordinator’s spare cannot satisfy a missing role.
+
+| Command | Final bindings |
+| --- | --- |
+| `a e>&o \| b` | Both roles refer to the same writer. Releasing one leaves the other live. |
+| `a oe\| b` | Two distinct writers feed the queue. Bytes follow acceptance order without record boundaries. |
+| `a e>&o >listing \| b` | Only diagnostics feed the pipe. Open the listing for output if the reader accepts the diagnostics format. |
+| `a >listing \| b` or `a \| b <other` | Refuse the missing writer or reader. Leave the listing and other files untouched. |
+| `a \| b >one >two` | Open only `two`. |
+| `a \| b >one e>&o >two` | Open both. Diagnostics keep `one`. |
+
+Supply an A5 entry per bound role. For a copy, the child’s separate local grants refer to the same writer target. Count both references and one writer. For an explicit merge use two writer targets. Neither case supplies two copies of the data. Check the resulting mixture before admission. A file redirect, including append, uses a [private draft by default](08-disk-and-recovery.md#d12--atomic-saves-by-default). Report bytes already visible on a console or explicitly live log. Cancellation cannot recall them.
 
 ### Backpressure and atomic writes
 
@@ -100,10 +113,27 @@ Advertise an atomic write limit no larger than capacity. **Trial value** 4 KiB w
 
 ### Closure and failure
 
-**Q85–Q86, Q97–Q98.** Release the launcher’s spare endpoints after wiring. The service holds no accidental writer. Count duplicates and resolve transfers of grants in flight before declaring an end gone. Readers drain accepted bytes before physical EOF on the last writer’s disappearance. A retained duplicate delays EOF.
+**Q85–Q86, Q97–Q98.** Release the coordinator’s spare endpoints at [each handoff](10-executive-and-dos.md#starting-a-pipeline). The service holds no accidental writer. Count duplicates and resolve transfers of grants in flight before declaring an end gone. Readers drain accepted bytes before physical EOF on the last writer’s disappearance. A retained duplicate delays EOF.
 
 When the final reader goes away, wake writers with broken pipe and the accepted count. For the primary output, default to a catchable request to terminate the producer. A handler can choose orderly recovery. An auxiliary diagnostic write reports loss without terminating the producer. Closing a reader conveys no authority to kill another process. [Supervisor action](13-kernel-and-ports.md#notifications-and-signals) remains separate.
 
-**Build test.** Run a compiler against a queue smaller than its write. Let the assembler consume a valid prefix and exit. Verify the writer wakes. Repeat with a duplicate writer held by the launcher, then release it. Finally let the assembler see EOF and succeed just before the compiler reports failure. Report every stage’s outcome. Preserve the last good executable until all required stages and transfers succeed and the publication owner commits. Treat intentional early consumption according to the pipeline’s stated success policy. EOF alone proves no such thing.
+**Losing the reader.** Resolve staged references, inherited grants and any transfer that can still consume bytes. Once no reader remains, account for the unread queue and discard it. For an intact service, accepted bytes equal confirmed reads plus queued bytes, bytes removed by a read whose delivery is uncertain, and discarded bytes. Preserve the accepted prefix on a service interruption. If [K5 cancellation](07-microkernel-and-hal.md#interruption-outcomes) already won, keep its transport result and do not write into the caller’s buffers. A worker’s remaining cleanup reference still costs storage but cannot authorize more I/O. Report uncertainty if the provider cannot account for an effect.
 
-[Wayfinder #33](https://github.com/Mega-DOS/Design/issues/33) retains the launch, unwind and worker-progress tests that depend on [#15](https://github.com/Mega-DOS/Design/issues/15). The byte contract can be exercised now with memory and file redirection.
+**Failed final launch.** Use a three-byte raw pipe with an atomic limit of two. Start the compiler with a five-byte write of `ABCDE`. Let its worker accept `ABC` and block on `DE`. The staged assembler reader keeps the queue open after the coordinator drops its copy. Revoke the assembler’s staged output grant before commit. Once the reader disappears, count three discarded bytes and wake the writer. If the service reply wins, report three and broken pipe. If cancellation wins after delivery, a surviving caller gets 8 without a byte count. The worker’s late reply returns 3. The service still accounts for the three bytes. Never retry the five bytes. [Stop and account for the job](10-executive-and-dos.md#starting-a-pipeline) and withhold the draft.
+
+### Pipeline results
+
+On the successful run, the [reserved worker](07-microkernel-and-hal.md#progress-on-a-live-pipe) reads `AB`, waking the ordinary writer to accept `DE`. The assembler can then read `CDE`. A deliberately inherited writer prevents EOF after the compiler closes its own end. Release it, perform a positive read and observe EOF. The assembler can now finish before the compiler reports its exit.
+
+- **Full stream by default.** Check every required stage for successful exit. Confirm all required transfers and flushes, including delivery to the reader. No discard, unresolved effect or shortfall can count as a complete transfer. Preserve each [destination result](#independent-results). A producer exiting with `1099511627776` after EOF can leave a complete log and an incomplete artifact. Even a successful assembler cannot rescue that build.
+- **Explicit prefix.** Before startup name the edge, designated reader and exact byte count for a deliberate early stop. Require the pipe service to confirm delivery of exactly that prefix to that reader and its orderly closure. Require clean exits on both sides and every other required result. Permit only the remaining loss caused by this expected closure, including a handled broken pipe. For example, deliver `AB` from `ABC`, discard `C` and report broken pipe for the write. `DE` never entered the queue. The pipe accepted three bytes and delivered two. Keep the producer’s output marked incomplete. This exception cannot turn a partial artifact into a complete one. A short or uncertain read, another error or an unexpected stop fails.
+- **Publish separately.** Use the [shared pipeline result](10-executive-and-dos.md#starting-a-pipeline) and the owner’s save decision. A lost optional log stays visible. A required log must succeed. Repeat with the same programs and raw file redirection, checking the producer before supplying a named intermediate. Stage 0 can continue using this sequential path.
+
+### Acceptance cases
+
+| Case | Exercise | Required observation |
+| --- | --- | --- |
+| 12-A | Compare all [wiring examples](#pipeline-wiring). Try an absent source, incompatible merge and shared open. | Reject invalid plans before opening destinations. Verify target identities, surviving references, mixed acceptance order and untouched files. |
+| 12-B | Repeat the five-byte transfer through a full pipe with a staged reader. Fail startup, cancel first, then allow startup in separate runs. | Account for every accepted byte, staged grant, spare, child and outstanding use. Drain before EOF. A retained writer delays it. |
+| 12-C | Request a two-byte preview. Repeat with one byte, lost confirmation, a fault and a full-stream build. | Only the stated prefix and clean outcomes allow early consumption. Report all discarded and uncertain bytes. |
+| 12-D | Finish the assembler before the compiler reports [04-Y](10-executive-and-dos.md#observing-a-tool-result). Repeat with success and a lost save reply. | Keep the exact exit and diagnostic result. Never publish on EOF or save twice. |
