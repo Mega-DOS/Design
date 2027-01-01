@@ -113,6 +113,8 @@ For example, request a program and microkernel build of one arithmetic helper. T
 
 The public role alone cannot distinguish the common microkernel from the machine-dependent HAL or the Monitor. Use the [project’s component declarations](14-architecture-and-effects.md#describing-a-project) to enforce those boundaries inside an image.
 
+Apply the same role checks to [data-only objects](09-native-tools.md#object-contents) and to objects from another toolchain. For example, a table of function pointers in an archive member introduces link demands only when that member is selected. A well-formed COFF table alone cannot establish that an indirect call has a complete set of targets.
+
 ### Drivers on the boot path
 
 The HAL must be able to [stop an essential device](../adr/0007-hardware-enforced-grants.md#who-stops-the-controller) after its driver fails. That HAL path stays in restricted C23 and necessary assembly. The ring 3 driver that submits ordinary requests can use either base language. Apply the criticality test to the operations it controls. For example, a driver that can overwrite unrelated persistent blocks needs a proof even though it runs in user space.

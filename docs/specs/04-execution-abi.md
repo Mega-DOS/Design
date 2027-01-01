@@ -51,7 +51,9 @@ The bootstrap uses the [PE/COFF formats](https://learn.microsoft.com/en-us/windo
 
 For example, the linker can resolve a call from `COPY.OBJ` to a routine in `IO.LIB` and produce `COPY.EXE`. It resolves the COFF symbol references at link time and emits only the image base relocations needed at load time. The command runs without either build input. Renaming an object or archive to `.EXE` cannot make it executable.
 
-**Compatibility boundary.** A1 governs data widths and calling conventions. An AMD64 COFF machine tag alone cannot establish ABI compatibility. Reuse standard encodings where they serve Mega-DOS. Omit unused features and give any Mega-DOS extension an explicit identifier and version so tools can reject unsupported requirements. Preserve the meaning of standard fields.
+**Compatibility boundary.** Aim for full, correct COFF and PE32+ support in the Buildchain. Follow the standard encodings and preserve their meanings. The [binary profile](../../GLOSSARY.md#building-and-checking-software) for experimental ABI 0 limits what the bootstrap tools must handle. Broaden format support as the tools mature. A reader can recognize a valid file and still diagnose an unsupported feature or an incompatible target.
+
+A1 governs data widths and calling conventions. An AMD64 COFF machine tag alone cannot establish ABI compatibility. Give Mega-DOS extensions explicit identification and versioning. Keep native role, feature and [assurance checks](06-base-languages.md#checking-an-objects-roles) when widening the readers. Reading a foreign PE32+ image implies no ability to launch it.
 
 **Bootstrap subset.** Start with ordinary sections, symbol and string tables, the [two AMD64 relocations](09-native-tools.md#amd64-link-time-relocations) and indexed static archives. Read selected members within a bounded workspace. Leave import libraries, implicit linker directives, COMDAT selection and Windows debugging records outside the initial requirements. Diagnose unsupported features that affect the link, including the archive member and relocation site where applicable.
 
@@ -70,6 +72,8 @@ Derive one bounded image description from the PE headers and section table. The 
 - Use the linker’s declared virtual base for an ordinary user unit. Default to `0x40000000`. Reject a conflict in that address space. Two processes can use the same virtual addresses with private backing frames. Keep load-time rebasing of user units outside the first profile.
 - Give the first independently linked kernel a fixed physical load address in the machine profile. Enter with the required [identity mappings](#a3--disk-loader-entry-and-kernel-entry). Once resident, copy the kernel, HAL and Monitor to other frames and remap their linked virtual addresses to the copies. Aliasing the same physical frames cannot free them. Keep the [next load area reclaimable](07-microkernel-and-hal.md#placing-and-starting-a-replacement). Use the [Q35 bounds](#fixed-placement-on-q35) for the first experiment.
 
+**Experimental ABI 0 on AMD64.** Require COFF characteristics `0x0022` for an ordinary program and `0x0023` for the [first independent kernel](#first-independent-kernel). Only the kernel sets the relocations-stripped bit. Both native profiles require fixed placement and an empty base relocation directory. Reject a change to that bit even if every other field matches. Check the [EFI application](#a3--disk-loader-entry-and-kernel-entry) separately.
+
 **Sections.** On the reference machine use 4 KiB memory alignment. Default to 512-byte file alignment and accept 4 KiB file alignment to facilitate direct mapping. Keep PE headers out of ordinary process mappings. Permit multiple pages per section within the target’s address and resource limits. Omit empty sections.
 
 | Section | Contents | Mapped permissions |
@@ -79,7 +83,9 @@ Derive one bounded image description from the PE headers and section table. The 
 | `.data` | Initialized mutable data | Read and write |
 | `.bss` | Zero-initialized storage with zero raw size | Read and write |
 
-Keep `.bss` available to the assembler. A linker can fold it into the zero-filled tail of `.data` if alignment and permissions agree. Emit zeros for any part of that tail covered by file alignment. A loader must zero the remaining virtual extent. Expose no file padding or residual frame contents. See the [PE section header rules](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers).
+Keep `.bss` available to the assembler. For ordinary programs emit it separately by default. An explicit build option can fold it into the zero-filled tail of `.data` if alignment and permissions agree. Record the choice and recompute all affected addresses before applying relocations. Emit zeros for any part of that tail covered by file alignment. A loader must zero the remaining virtual extent. Expose no file padding or residual frame contents. See the [PE section header rules](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers).
+
+For example, put an eight-byte pointer at `0x40003000` in `.data` and let it point to a 4,088-byte zero-filled array with eight-byte alignment. A separate `.bss` puts the array at `0x40004000` and requires two writable pages in total. Folding puts it at `0x40003008` and needs one. At file alignment 512, the folded layout supplies the first 504 zero bytes in the file and leaves 3,584 for the loader. Verify the pointer and all 4,088 bytes in each layout.
 
 06 defines source restrictions. [09 Native tools](09-native-tools.md#selecting-objects-and-library-members) covers selection and the evidence each tool supplies. Dynamic linking, plug-ins and [multi-target packaging](../future-goals.md#universal-binaries) are outside the bootstrap demonstration.
 
@@ -87,7 +93,7 @@ Keep `.bss` available to the assembler. A linker can fold it into the zero-fille
 
 **Version the contract independently.** ABI 0 is experimental. Rebuild disposable fixtures when it changes. Never bless an old Microsoft x64 or LLP64 object by adding a label. Aim to freeze ABI 1 during Stage 0. A new compiler, OS release or optional feature alone does not change that generation. Advance it for an incompatible change. A consumer must explicitly support the given generation. It cannot infer compatibility from a smaller number.
 
-Use the same **32-byte fixed record** for an object and a native image. Offsets below are hexadecimal. Multibyte integers are unsigned, naturally aligned and little-endian.
+Use the same **32-byte fixed record** for an object and a native image. Offsets below are hexadecimal. Multibyte integers are unsigned and little-endian, naturally aligned relative to the record. Decode from bytes. The record itself can start at an odd file offset.
 
 | Offset | Size in bytes | Field |
 | --- | ---: | --- |
@@ -103,6 +109,13 @@ Use the same **32-byte fixed record** for an object and a native image. Offsets 
 | `14` | 4 | Required CPU features |
 | `18` | 4 | Required runtime features |
 | `1C` | 4 | Required loader features |
+
+**Ordinary AMD64 example.** For experimental ABI 0 use schema 1, LP64 ID 1 and A1 convention ID 1. The [`COPY.OBJ` example](09-native-tools.md#object-contents) carries the following program record at decimal offset 159. With the same role and no extra requirements, `COPY.EXE` carries these bytes at `0xA0`.
+
+```text
+4D 65 67 61 2D 44 4F 53  01 00 20 00 00 00 64 86
+01 01 01 00 00 00 00 00  00 00 00 00 00 00 00 00
+```
 
 **Roles.** Use `0x01` for an ordinary program, `0x02` for a service, `0x04` for a driver, `0x08` for the microkernel, `0x10` for a platform loader and `0x20` for a shared library. Reserve `0x40` and `0x80`. Reserving a library role imposes no dynamic linking requirement. A role constrains the use of a binary. Only the launch or boot policy can give it authority.
 
@@ -229,7 +242,7 @@ The file SHA-256 in hex is `eb9761271869cb425ca852cf637f2cd3b72f81b5f57a023f02b0
 
 For [restricted builds](06-base-languages.md#c1--what-the-bootstrap-must-build), the linker checks the explicit stack budget under [09 N3](09-native-tools.md#explicit-stack-budgets). Programs outside the proof requirement, including unselected Executive services and the native tools, supply a stack allocation size without a static proof. Both use the same launch interface. The call graph and proof stay in the build.
 
-For a Mega-DOS user program, round the initial thread’s requested size up to a whole target page. Write that same byte count into both [PE32+ optional header fields](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#optional-header-windows-specific-fields-image-only), `SizeOfStackReserve` at offset 72 and `SizeOfStackCommit` at offset 80. Both are little-endian `u64` values relative to the optional header. A native unit manifest supplies the same size. Exclude the guard page.
+For a Mega-DOS user program, round the initial thread’s requested size up to a whole target page. [09 N2](09-native-tools.md#ordinary-program-stack-requests) resolves ordinary Stage 0 object requests before this step. Write that same byte count into both [PE32+ optional header fields](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#optional-header-windows-specific-fields-image-only), `SizeOfStackReserve` at offset 72 and `SizeOfStackCommit` at offset 80. Both are little-endian `u64` values relative to the optional header. A native unit manifest supplies the same size. Exclude the guard page.
 
 The loader must reject truncated fields, zero, unequal or unaligned sizes, and any size that cannot be represented or mapped safely with its guard. A user module selected during boot carries the validated size in its A4 startup recipe so it can start after the loader retires. A5 uses this size for the initial thread only.
 
@@ -252,6 +265,22 @@ Finish policy selection and all boot storage operations before retiring platform
 - Identity-map the kernel entry, handoff pages and bootstrap stack. Keep live transfer code, translation tables and exception state reachable until replaced. The kernel can build the rest of its mappings from the physical inventory.
 - The kernel must install its exception vectors and protected mappings before enabling interrupts or starting user code. Check the directory before using it to free memory or issue grants. Stop or reset on failure. A reset after a recorded trial consumes that attempt.
 - Retire loader memory only after the last reference and outstanding transfer end. Keep the bootstrap stack reserved through the stack switch. No peripheral driver retains a firmware callback.
+
+### EFI base relocations
+
+The AMD64 EFI application must tolerate loading away from its preferred base. Keep `IMAGE_FILE_RELOCS_STRIPPED` clear. Derive the required sites from the [link-time relocations](09-native-tools.md#amd64-link-time-relocations) and final placement. Emit exactly one `DIR64` per `ADDR64` field whose target moves with the image. An internal `REL32` displacement and an ordinary integer stay unchanged when the image moves. Equal bytes at the preferred base cannot distinguish an integer from a pointer.
+
+Group sites by the 4 KiB page containing their first byte. Order blocks by increasing page RVA and entries by increasing offset. Write the little-endian 32-bit page RVA and block size including the header, then 16-bit entries with type 10 in the high four bits and the page offset in the low twelve. Use a zero `ABSOLUTE` entry when needed for four-byte block alignment. Independently check the directory bounds and complete eight-byte sites against the expected set. Reject missing, extra, duplicate, overlapping, out-of-range or unsupported fixups.
+
+Only when complete link evidence establishes that no address needs adjustment may the writer omit `.reloc` and give the directory RVA and size as zero. Reject a fixed-address EFI build. The [fixed native images](#loading-a-fixed-image) retain their separate rules.
+
+**Test.** At preferred base `0x100000`, place an integer at RVA `0x2000` and a pointer at RVA `0x2008`, both with value `0x101010`. An internal call with field RVA `0x1005` and displacement +7 reaches the same routine at RVA `0x1010`. The directory at RVA `0x3000` contains one block.
+
+```text
+00 20 00 00  0C 00 00 00  08 A0  00 00
+```
+
+Apply the base difference independently at `0x300000` and `0x80000`. Expect the pointer to become `0x301010` and `0x81010` respectively. The integer and call displacement must stay unchanged. Replace the pointer in the source with a second integer of the same value and repeat with an empty directory. Qualify firmware loading separately from these byte checks.
 
 ## A4 · Handoff directory
 

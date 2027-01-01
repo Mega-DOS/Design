@@ -125,6 +125,8 @@ The [02 reference machine](02-reference-machine.md#m3--physical-accounting) has 
 
 Follow [04 A1–A2](04-execution-abi.md#a1--calls-between-c-and-assembly). The single-target bootstrap uses little-endian x86-64, System V AMD64 calls, LP64, no red zone, relocatable COFF `.OBJ` files, indexed static `.LIB` archives and statically linked PE32+ `.EXE` units. Reject incompatible ABIs even when the machine tags match. Check the disk loader's firmware adapter and its native kernel transfer separately.
 
+**Scope of the examples.** The [first tools](#local-replacement-inventory) may use direct objects containing code. Add archive selection and standalone data objects as the build needs them. Test each capability before claiming it. The layout, name and record limits below keep experimental ABI 0 small enough for sequential checks. They apply to this bootstrap exchange. The [long-term goal](04-execution-abi.md#a2--object-files-static-libraries-and-program-units) is full COFF and PE32+ compatibility.
+
 **Assembly first.** Both the Stage 0 compiler and the [native C23 compiler](#n4--the-native-c23-compiler) must emit symbolic x86-64 assembly. The same assembler handles compiler output and hand-written sources. It owns instruction encoding, relocations and COFF emission.
 
 ```text
@@ -137,16 +139,71 @@ The compiler can exit after saving `COPY.ASM`. The assembler can then reuse the 
 
 A build must work with [plain streams](08-disk-and-recovery.md#d2--what-the-bootstrap-must-understand), without a type registry, named streams or package services.
 
+### Keeping link inputs stable
+
+Give the linker one stable, exact-length, rereadable byte source per object and library. Use the same bytes and offsets in memory and files. Hold each input through validation, selection, layout and emission. Keep a memory buffer immutable or hold the [exact authorized file revision](../adr/0013-coherent-representations.md#what-an-edit-means). A pathname can change between passes. Stop on a short transfer, substitution, loss of the required revision or uncertainty about completion.
+
+For a one-way source, obtain explicit authority and capacity for a complete intermediate copy before relying on rereads. Confirm its completion and identity. Charge its storage separately from the [archive workspace](#archive-workspace). A [live pipe](12-streams-and-pipes.md#live-pipes) supplies no hidden copy or replay.
+
+**Test.** In the [676-byte library](#writing-and-checking-a-library) below, replace `READ.OBJ` with a version returning 43 instead of 42. Only archive byte 371 changes. Replace the file at its name after reading both indexes. Finish the link from the held revision and compare the executable with the one built from the original memory buffer. A new build explicitly selecting the replacement must see 43. Both indexes, all member names and the total length agree across the two revisions.
+
+### Object contents
+
+In the wider native profile, a direct object or archive member needs at least one nonempty payload section among `.text`, `.rdata`, `.data` and `.bss`. A lookup table can stand alone. Apply the same [ABI and role checks](04-execution-abi.md#identifying-a-native-binary) to data-only objects. Metadata alone cannot supply a payload. The final [program unit](04-execution-abi.md#loading-a-fixed-image) still requires initialized executable code and a valid entry point.
+
+**Bootstrap implementation gap.** At Buildchain revision `ba4a1fb`, the ordinary [assembler](https://github.com/Mega-DOS/Buildchain/blob/ba4a1fb855bc86d9c6dcc5e07aa305c171c65601/experiments/as/as.c) and [linker](https://github.com/Mega-DOS/Buildchain/blob/ba4a1fb855bc86d9c6dcc5e07aa305c171c65601/experiments/ld/ld.c) require nonempty `.text` in every program object. The first tools may keep this narrower subset until their build needs data-only objects. Report that limit explicitly. Adding a dummy instruction cannot demonstrate support for a standalone table.
+
+The same linker's `MDL0` stream frames two to four direct objects. Each needs the full 32-byte program record. Its legacy 16-byte marker works only for the raw single-object seed path. Keep this transport framing out of `.OBJ` and `.LIB` files.
+
+**Stage 0 object layout.** Walk each object from its first byte, even inside a library. Require contiguous spans in the following order. Check each count and span against the remaining bytes before advancing. Reject overlaps, gaps and trailers. Leave other valid COFF layouts to the [future compatibility work](#reproducible-output).
+
+1. Start with a 20-byte AMD64 COFF header. Set the timestamp, optional header size and characteristics to zero. Follow it with one 40-byte header per section.
+2. List nonempty payload sections once each in `.text`, `.rdata`, `.data`, `.bss` order, then the applicable link-only sections, ending with one [`.mdabi`](04-execution-abi.md#identifying-a-native-binary). Write all section contents in that order. For `.bss` put the extent in the size field, set its file offset to zero and write no contents.
+3. Write the [relocation tables](#amd64-link-time-relocations) in section order, ten bytes per record. Omit empty tables and set their offsets to zero. Use the section header to identify the section even when the first contribution is data.
+4. Write the [symbol records and string table](#stage-0-coff-symbols) through the exact end of the object.
+
+Use little-endian fields and zero unused fields. Use COFF section characteristics `0x60300020` for `.text`, `0x40400040` for `.rdata`, `0xC0400040` for `.data` and `0xC0400080` for `.bss`. These encode the contribution alignments used for [placement](#reproducible-output). Omit the object alignment bits in PE section headers. Give `.mdabi` characteristics `0x00100800`, no symbols defined in it and no relocations. Use section-relative offsets for sites and object-relative file offsets for tables and contents.
+
+For the 275-byte `COPY.OBJ`, three section headers end at byte offset 140. Put 11 code bytes at 140, eight read-only bytes at 151 and the 32-byte ABI declaration at 159. The two relocation records start at 191 and 201, the two symbols at 211 and the string table at 247. Moving the first relocation directly after the code and updating all offsets lets LLVM 23.1.8 report the same symbols and fields. A Stage 0 link must diagnose that unsupported layout.
+
+### Ordinary program stack requests
+
+In the Stage 0 ordinary program profile, allow one optional `.mdstack` immediately before `.mdabi` in each object. Use characteristics `0x00100800`, no symbols or relocations in the section and one little-endian unsigned 64-bit count of usable bytes. Accept whole 4 KiB pages from 4 KiB through 256 KiB. An explicit zero is invalid. Consume the section at link time.
+
+After selection, require every explicit request from direct objects and selected members to agree. Record the contributors and amounts in the link map. If all omit the request, use 16 KiB. Write the result to both [initial stack fields](04-execution-abi.md#initial-stack-size). A [restricted build](#explicit-stack-budgets) still needs its own explicit budgets and proofs. The ordinary default cannot satisfy them.
+
+For example, if `COPY.OBJ` omits its request and `IO.LIB(READ.OBJ)` asks for 256 KiB, emit 262,144 in both fields. Ignore a different request in an unselected member. If the caller explicitly asks for 16 KiB, report both conflicting inputs and sizes and preserve the previous executable. Reversing the arguments cannot change the decision.
+
+### Stage 0 COFF symbols
+
+Use 18-byte symbol records. The first eight bytes hold the name or its reference. At offsets 8, 12 and 14 put the 32-bit value, 16-bit section number and 16-bit type. Bytes 16 and 17 give the storage class and auxiliary record count. Require type and auxiliary count zero. Diagnose unsupported forms before interpreting their extra rows as symbols.
+
+| Symbol | Storage class | Section and value |
+| --- | --- | --- |
+| External definition | 2 | One-based payload section number and byte offset strictly within its extent |
+| Static definition | 3 | Same bounds, visible only inside this object |
+| Undefined external | 2 | Section zero and value zero |
+
+Use distinct, case-sensitive ASCII symbol names matching `[A-Za-z_.][A-Za-z_.0-9]*`, 1–127 bytes each. Never truncate. This limit applies to bootstrap COFF symbols. Archive member names have their own encoding. Broader symbol support belongs to the [future Buildchain work](#reproducible-output).
+
+Store names of up to eight bytes inline, filling unused bytes with zeros. For longer names write four zero bytes and a little-endian 32-bit byte offset into this object's string table. The table immediately follows the symbol records. Its first four bytes hold its total length including that field, even when the length is just four. Pack the longer names in symbol order, each followed by one NUL. Check each offset against the next unused position and require the last byte of the table to end the object. Reject gaps, aliases, missing terminators, trailing strings and duplicate names within an object.
+
+Resolve each relocation's zero-based symbol index in the object that owns it. In the two-symbol `COPY.OBJ` example, row 0 defines `program_main` and row 1 names the undefined `read_block`. Both the call and the stored pointer refer to row 1. In `IO.LIB(READ.OBJ)`, row 0 defines `read_block`. Bind the external by name. Archiving the member preserves its own numbering.
+
+The caller's 28-byte string table starts with `1C 00 00 00`. The two names begin at offsets 4 and 17. The provider's 15-byte table starts with `0F 00 00 00` and places `read_block` at offset 4. Change the caller's second offset to 18 to exercise a refusal even though a reader can still find a NUL.
+
 ### AMD64 link-time relocations
 
-Support two [AMD64 COFF relocation types](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#x64-processors) initially. `S` is the resolved symbol’s virtual address, `P` is the virtual address of the field to patch and `A` is the signed little-endian addend already in that field. Use mathematical integers for the calculation, implemented with enough precision or equivalent checked operations.
+Support two [AMD64 COFF relocation types](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#x64-processors) initially. Each record gives a 32-bit offset in the section, a 32-bit symbol index and a 16-bit type. `S` is the resolved symbol’s virtual address, `P` is the virtual address of the field to patch and `A` is the signed little-endian addend already in that field. Use mathematical integers for the calculation, implemented with enough precision or equivalent checked operations.
 
 | Type | Site and calculation | Accepted result |
 | --- | --- | --- |
 | `REL32` (`0x0004`) | Four-byte displacement in `.text` for a relative call, jump or reference. Write `S + A − (P + 4)`. | −2³¹ through 2³¹ − 1 |
 | `ADDR64` (`0x0001`) | Eight-byte pointer in initialized `.data` or `.rdata`. Write `S + A`. | 0 through 2⁶⁴ − 1 |
 
-Check the section, entire patch range, symbol index and definition before use. Reject unsupported fix-ups, overflow and truncation before publication. Report the symbol, object, archive member if applicable, section and site, required range and offending value when known. These are link-time checks. The [fixed native images](04-execution-abi.md#loading-a-fixed-image) need no load-time rebasing. Keep the EFI application’s base relocation support separate.
+In each input section, require relocation records in ascending order of site. Each field must fit entirely in initialized bytes and start at or beyond the end of the previous field. This lets a reader check the sites in one pass. Adjacent fields are valid. A field can be unaligned where the relocation permits it. Reject a reversed pair even when the fields are disjoint. For example, two `ADDR64` fields in 16 bytes fit at offsets 0 and 8. At 0 and 4 the first patch could overwrite half the second addend.
+
+Check the section, entire patch range, symbol index and definition before use. Reject unsupported fix-ups, overflow and truncation before publication. Report the symbol, object, archive member if applicable, section and site, required range and offending value when known. These are link-time checks. The [fixed native images](04-execution-abi.md#loading-a-fixed-image) need no load-time rebasing. Check [EFI base relocations](04-execution-abi.md#efi-base-relocations) separately.
 
 For example, with `P = 0x1001` and `S = 0x1100` a zero-addend `REL32` writes `fb 00 00 00`. The reference is measured from `0x1005`. A one-byte immediate after the displacement can use `A = −1`. An `ADDR64` referring to `0x40002000` with addend 8 writes `08 20 00 40 00 00 00 00`. Test both endpoints and one beyond each for both types.
 
@@ -161,7 +218,21 @@ Emit **both** standard COFF archive indexes. Both have the name `/`. Derive both
 | [First linker member](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#first-linker-member) | Big-endian `u32` symbol count, one big-endian `u32` member-header offset per symbol in ascending offset order, then the corresponding NUL-terminated names. |
 | [Second linker member](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#second-linker-member) | Little-endian `u32` member count, ascending `u32` member-header offsets, `u32` symbol count, one 1-based `u16` member index per symbol, then the NUL-terminated names in lexical order. All integers here are little-endian. |
 
+**Canonical writer.** Start with `21 3C 61 72 63 68 3E 0A`, then the two indexes, the long-name table if needed and the objects. Sort objects by complete member name, comparing unsigned bytes with a shorter prefix first. Break ties within an offset in the first index by symbol name and within a symbol name in the second by member ordinal. Readers must also accept other valid object orders and other orders among equal keys in the indexes.
+
+Use 60-byte headers. In the examples the name, date, owner, group, mode and decimal payload length occupy 16, 12, 6, 6, 8 and 10 ASCII bytes, left justified with space fill. End with `60 0A`. Use zero date, owner and group, mode `644` for objects and `0` for indexes. Leave those four metadata fields blank for the long-name table. Never copy host metadata.
+
+For names of up to 15 bytes append `/` in the name field. Store longer names in member order as complete NUL-terminated strings in one `//` member. Put `/` and the decimal byte offset from its payload start in the object's name field. For example, `IO_BACKEND_FAST_READ.OBJ` and `IO_BACKEND_FAST_WRITE.OBJ` use `/0` and `/25`. Never truncate. Check the full resolved names for duplicates. Reject missing terminators and offsets outside the table, inside a string or into padding.
+
+Declare the exact payload size. Follow each odd payload with one LF byte outside that size. Readers also accept the LLVM 23.1.8 form for an odd logical payload in a special member. It counts one final NUL in either index or one final LF in `//` as part of the declared size. First account for the complete names and their terminators. Accept no wrong or extra padding.
+
+**Byte example.** Index `read_block` in the 173-byte `READ.OBJ` and `write_block` in the 174-byte `WRITE.OBJ`. The indexes at 8 and 104 contain 35 and 43 bytes respectively. The second uses ordinals 1 and 2. At offset 208 write the first object header, at 268 its payload, at 441 the LF and at 442 the second object header. Its payload ends at EOF, offset 676. Using the two long names above adds 112 bytes including a 51-byte table and its padding. The objects' headers then start at 320 and 554.
+
 Check every count, offset, member boundary, name, terminator and index before use. Compare the full sets of (symbol, defining member) pairs, including multiplicity, against **each other and the actual member definitions**. Reject concealed, invented or misdirected definitions even if the indexes agree. Use the second index for normal lookup. The [two-provider experiment](../../research/abi-probes.md#two-indexes-and-one-ambiguous-symbol) shows why choosing the first match is unsafe for this contract.
+
+### Archive workspace
+
+Use one 24 KiB reference workspace for archive validation and selection across the entire link. Allow two 4 KiB input windows, 8 KiB for selected-member bits, a 4 KiB scratch I/O window and 4 KiB for cursors and control state. Count one bit per object member across all libraries. The first 65,536 bits fit in RAM. Reserve separately charged scratch for the remaining bits, rounding up to bytes with checked arithmetic. For example, one library of 65,535 objects and one of two need one extra byte. Account for actual backing and allocation rounding. Charge ordinary linker storage, stack, inputs, intermediate copies and output separately.
 
 Allow bounded repeated scans and charged scratch storage. For example, walk the member headers, inspect one object’s symbols at a time and compare the counts of each pair in the other representations in both directions. An optional validated index cache must refer to the exact archive revision. If stale, revalidate. Running out of workspace fails the link before publication. Scanning the directory does not select any member.
 
@@ -173,6 +244,12 @@ Allow bounded repeated scans and charged scratch storage. For example, walk the 
 4. Recheck the selected member against the index and admit the **whole object** once. Add its relocation demands to the work still to do. Repeat across all libraries until no new demand or member remains. A dependency can return to a library already searched. This procedure terminates because each member can enter only once and each has finite references.
 5. Check all included definitions for collisions, including incidental ones. Only selected members contribute code, relocations, feature requirements and call evidence. Report the target, symbol and contributing objects or members in the link map. Apply N3 before publication. A missing proof target can still fail a restricted link without selecting more code. Keep the last working output on failure.
 
+**What to validate.** Check the archive structure, symbol information and both indexes for every member. For every candidate for an outstanding demand, establish its machine, ABI, role and feature eligibility. A malformed candidate declaration blocks resolution even when another provider looks usable. Exclude a demonstrably ineligible candidate. Validate the complete contents, relocation sites and applicable assurance evidence of each selected member.
+
+For example, let `READ.OBJ` and `OTHER.OBJ` both define `read_block`. A truncated ABI declaration in `OTHER.OBJ` prevents choosing `READ.OBJ`. A valid driver-only declaration excludes `OTHER.OBJ` from the ordinary program link. An unsupported relocation in unrelated `WRITE.OBJ` matters only if that member enters the link.
+
+**Why test equal names?** With both eligible, put `OTHER.OBJ` returning 43 first and `READ.OBJ` returning 42 second. In a host comparison with LLD 23.1.8, reversing just the two equal-name ordinals in the second index changed the linked routine from 43 to 42. The native link must diagnose ambiguity in both orders. This difference concerns provider selection. Both orders are readable COFF.
+
 **Incidental definition.** `COPY.OBJ` needs both `read_block` and `checksum`. `IO.LIB(BLOCK.OBJ)` provides both. `FAST.LIB(SUM.OBJ)` also provides `checksum`. Selecting `BLOCK.OBJ` first cannot hide the ambiguity. Fail with both providers in every ordering. If the only demand is `read_block` and nothing else needs `checksum`, `SUM.OBJ` stays unselected. If a direct object defines `checksum` and `BLOCK.OBJ` must still be included, their two strong definitions collide.
 
 **Test.** Give `IO.LIB` two definitions of `read_block`, one for each CPU. Reverse member order and repeat each target link. Either the reader reports its unsupported archive format or both orders select the same correct member. Add a second equally eligible strong definition for one target. Only that target’s link must fail in a reader supporting mixed archives. The [host trial](../../research/abi-probes.md#two-definitions-in-one-archive) illustrates why an ordinary symbol index alone is insufficient. A later [universal library](../future-goals.md#universal-binaries) chooses a whole single-target archive first.
@@ -181,7 +258,54 @@ Allow bounded repeated scans and charged scratch storage. For example, walk the 
 
 Require byte-identical output for the same inputs, toolchain and configuration, including builds on another host or date. Permuting direct objects or libraries must leave the executable identical. Use canonical placement, stable ordering and zero timestamps by default. Keep host paths and incidental machine identity out of the result. Store provenance separately. Require explicit placement instructions for a layout constraint. Do not use command-line order as a layout instruction.
 
-Keep weak definitions, COMDAT, import libraries and finer-grained dead-code removal outside the first subset. [Wayfinder #23](https://github.com/Mega-DOS/Design/issues/23) still needs interoperable fixtures, including canonical layout details, the concrete workspace bound, the remaining identity assignments and the EFI output checks.
+**Default placement.** After resolution, order direct objects and selected archive members together by ascending object length. Break ties by comparing the complete object bytes as unsigned octets in file order. Identical objects are interchangeable for placement. Exclude archive headers, member names, paths and extraction order from the comparison. Within each output section place the contributions in this order, aligning code to four bytes and other payloads to eight. Fill alignment gaps with zero bytes.
+
+In the [Wayfinder #23](https://github.com/Mega-DOS/Design/issues/23) example the 173-byte provider precedes the 275-byte caller. After the 12-byte program entry prefix, `read_block` starts at `0x4000100C` and `program_main` at `0x40001014`. The call field at `0x40001019` takes −17 (`EF FF FF FF`). The pointer at `0x40002000` takes `0C 10 00 40 00 00 00 00`. Supplying the same provider directly must reproduce the executable.
+
+Keep weak definitions, COMDAT, import libraries and finer-grained dead-code removal outside the first subset.
+
+**Beyond the bootstrap.** Keep deterministic writers while widening readers to handle other valid layouts, symbol types and names, auxiliary records and disjoint relocations in arbitrary order. Test exchange in both directions with independent tools. Preserve the [native ABI checks](04-execution-abi.md#identifying-a-native-binary) and [restricted build evidence](#n3--what-must-pass-before-publication).
+
+### Link diagnostics
+
+Compare the failure category and the facts a tool can establish. Human-readable wording may vary. Identify the input and, where applicable, the archive member. Give a record offset or input position when a name cannot be read safely. Distinguish malformed input from a well-formed feature outside the supported profile.
+
+| Failure | Facts to report when known |
+| --- | --- |
+| Malformed record or unsupported feature | Record or site, field and offending value or extent |
+| Incompatible target | Expected machine, ABI, role or features and the declaration that disagrees |
+| Unresolved symbol | Target, symbol and demanding input, including the reference site if present |
+| Ambiguous or duplicate definition | Target, symbol and competing providers |
+| Conflicting stack requests | Both contributors and their requested byte counts |
+| Relocation overflow | Object, section, site, symbol, required range and calculated value |
+| Insufficient workspace | Operation, amount needed and amount available |
+
+For example, an ambiguous definition of `read_block` for an AMD64 ABI 0 program names both `IO.LIB(READ.OBJ)` and `IO.LIB(OTHER.OBJ)`. A stack conflict between `COPY.OBJ` requesting 16,384 bytes and `IO.LIB(READ.OBJ)` requesting 262,144 bytes gives both sizes even if the inputs change places. The bootstrap direct linker currently reports only one input position for this conflict.
+
+**Prerequisites first.** Report the first failure that blocks a required check. Validate each included object's structure, target declaration and relocation records before resolving its references. Do the same when admitting a [selected member](#selecting-objects-and-library-members). A tool may give further diagnostics supported by validated facts. It need not collect every error or impose a global order on unrelated failures.
+
+**Test.** In the 275-byte `COPY.OBJ`, change byte 209 from `01` to `02` and withhold the provider of `read_block`. Diagnose the unsupported `ADDR32` at `.rdata+0` first. Restoring the provider alone leaves that failure. Restoring only the relocation exposes the unresolved reference at `.text+5`. Restoring both must reproduce the original executable. Repeat in both input orders.
+
+Keep [diagnostic loss observable separately](12-streams-and-pipes.md#independent-results). A short log cannot turn a failed link into a usable artifact.
+
+### Independent binary exchange
+
+For profile conformance, repeat the exchange with exact-length memory buffers and with saved, reopened files. Use the [same input revisions](#keeping-link-inputs-stable) and compare the resulting bytes. Test direct objects for the bootstrap tools. For the archive profile, give the linker `COPY.OBJ` and `IO.LIB` themselves. Supplying an extracted `READ.OBJ` proves only the direct link.
+
+1. **Inspect the link independently.** Starting with the target and original inputs, establish the expected providers, included members, placement, ABI, stack fields and relocated values. Compare them with the link map and actual image bytes. A check that trusts the linker's own selection or address calculations can repeat its mistakes.
+2. **Validate the standalone program unit.** Withhold all objects, libraries and the link map. Give the [loader](04-execution-abi.md#loading-a-fixed-image) only the complete executable and its normal launch context. Check the entry, section bounds and permissions, identity and stack under both forms of exchange. The runtime loader need not reconstruct the link.
+
+**Test.** In the [placement example](#reproducible-output), both the call and the pointer must reach `read_block` at `0x4000100C`. Change the pointer's low byte at file offset 1,536 from `0C` to `14`. The call still reaches `read_block` but the pointer now names `program_main`. The independent inspection must fail even if the loader accepts the image. A host reader test alone cannot establish guest execution.
+
+**Host fixture.** From Design run [`python3 -B scripts/probe-binary-profile.py`](../../scripts/probe-binary-profile.py) with `llvm-ar` and `llvm-readobj` available. Pass a new directory name to keep the bytes. The probe checks the example indexes, member extraction, relocation names and final targets. It creates inputs for testing each tool separately. It never runs the executable.
+
+| Substitute | Expected observation |
+| --- | --- |
+| `REVERSE.LIB` for `IO.LIB` | Same provider, call, pointer and executable bytes |
+| `ABI.OBJ` or `KIND.OBJ` for `COPY.OBJ` | Reject the different ABI generation or unsupported relocation respectively |
+| `RANGE.OBJ` or `UNDER.OBJ` | Reject `REL32` result −2,147,483,665 or `ADDR64` result −1 before narrowing |
+| `PAD.LIB` or `INDEX.LIB` | Reject the bad pad byte or the second index directing `read_block` to `WRITE.OBJ` |
+| `STACK.EXE` or `WRONG.EXE` | Loader rejects unequal stack fields in the first. Link inspection detects the wrong pointer in the second. |
 
 ### Adding a language feature
 
@@ -278,6 +402,10 @@ Apple Clang 21.0.0 targeting `aarch64-none-elf` with `-mcpu=cortex-a53 -ffreesta
 **Proposed publication rule.** Write the candidate into a private draft under [08 D12](08-disk-and-recovery.md#d12--atomic-saves-by-default). Check the same inputs used to produce it. Request publication only after all required steps succeed. On a build error, exhaustion or cancellation before publication, abort the draft. Explicit close requests a save, so an error path must never close an unfinished draft as if it succeeded. If cancellation races a commit, reconcile the outcome under D12. A single atomic file save cannot publish a whole bootable system.
 
 **Volatile output.** A complete monitor buffer or [published RAM revision](11-datasets.md#publication-and-service-restart) may feed the next in-memory step. Report that it is volatile. Withhold success for any step that requires survival across reset until its storage contract is met.
+
+**Prove preservation.** Start with a working `COPY.EXE` returning 42. Build the [replacement returning 43](#keeping-link-inputs-stable) into a separate empty monitor buffer or private file draft. After every pre-publication failure, check that the previous selection still identifies the same buffer reservation or file revision, has the same length and bytes, and remains usable. Keep incomplete monitor output available only for diagnosis. Abort a failed file draft. Require a fresh successful attempt before replacement.
+
+Exercise refusal before output, exhaustion after 2,047 of 2,048 bytes, cancellation and nonzero exit after all 2,048 bytes. In this example only byte 1,039 changes. Even a short overwrite would leave bytes matching the replacement because the old final zero happens to fit. Check [process and transfer results](12-streams-and-pipes.md#independent-results) separately. An orderly exit zero with a complete artifact and only optional diagnostic loss still succeeds with that loss reported.
 
 **When a native disk publication reply is lost**, the publication owner may automatically query the [save receipt](08-disk-and-recovery.md#save-receipts) for that attempt. Withhold build success until durable publication of the checked candidate is established. Report an unresolved result as unconfirmed. Never close again, restore the previous output or publish another candidate automatically. A new publication requires an explicit build decision and fresh checks.
 
@@ -404,7 +532,7 @@ Apply the restricted profile to the call-graph and stack-proof fixtures unless a
 | 09-AB · Extended suite | With the extension installed, build the same ordinary C project by both paths. Repeat a restricted build with an optimized-away cycle. Remove the extension and repeat the base build. | Ordinary results and ABI agree. Both restricted paths reject the cycle. The base path keeps working alone. Record peak memory and elapsed time separately. |
 | 09-AC · N2 | Reverse direct object and library arguments, reorder archive members, and rebuild on another host with the same inputs and tools. Repeat with the incidental `checksum` collision. | Successful executable bytes agree. Every ambiguous build identifies both providers and retains the old executable. |
 | 09-AD · N2 | Omit a duplicate definition in one index, then in both. Change the archive revision under a cached index. Try a duplicate member name and an overflowing offset. | Check against the actual members, discard stale evidence and reject each invalid library. Unselected bodies do not enter the proof. |
-| 09-AE · N2 | Patch both relocation types at the exact limits and one beyond each. Put a supported fix-up across a section boundary. | In-range results match independent encodings. All invalid sites and values fail before publication with the relevant object and symbol. |
+| 09-AE · N2 | Patch both relocation types at the exact limits and one beyond each. Try two `ADDR64` fields in 16 bytes at offsets (0, 8), (8, 0), (0, 0), (0, 4) and (0, 9). | In-range results match independent encodings. Only (0, 8) passes the site test. Report the object and symbol on refusal, preserve the previous executable and reproduce it on a valid retry. |
 | 09-AF · N3 | Request program and kernel roles together. Add a recursive call, disguise a privileged instruction as bytes and substitute a relabeled ordinary object in separate runs. | No silent narrowing. The compiler, assembler and restricted link respectively refuse the invalid inputs. A verified unchanged shared helper can be reused. |
 | 09-AG · Stage 0 | Run the replacement tools in sequence under the monitor with the cross-built platform available. Remove the seed tools, their support archives and generated inputs. In a second run leave a required table generator available only through a cross-built service. | The first build regenerates its derived inputs from source and reopens complete outputs after reset. The second fails the self-hosting test even if its output bytes match. |
 | 09-AH · Stage 0 | Run the cross-built compiler twice on one source, using BREAK and `cont` on the second run. Change the computation and check the new assembly. Separately exhaust the arena and abort a busy compile, then retry. | Resumption preserves the result. The changed input produces code for the new computation. Both failures return control with the source intact and no usable partial assembly. Frame and stream charges balance before the successful retry. |
@@ -413,3 +541,4 @@ Apply the restricted profile to the call-graph and stack-proof fixtures unless a
 | 09-AK · Stage 0 | Follow the [local inventory](#local-replacement-inventory). Drop each linked or emitted helper, provide a required check only in the platform, then substitute B.CC while building B.AS. | Identify the first lost operation or wrong producer even when bytes match. The unchanged A trio reproduces all nine outputs in clean scratch. |
 | 09-AL · Stage 0 | Withhold each other trio in turn. Change the high exit bits, accept a forbidden operand or omit one result in B. Try to select B after a successful run. | Require 14 independent results per trio. Refuse every faulty run and the wrong selection. Only the authorized owner can select A after full success. |
 | 09-AM · Stage 0 | Discover the header mid-source. Publish the assembler’s binary object after exit and reopen it by name from the linker. Repeat with an incomplete transfer, exit 2⁴⁰, a changed revision and a lost save reply. | The source cursor survives lookup. Only confirmed, complete output at the expected identity reaches the linker automatically. Preserve the previous executable and require an operator decision on uncertainty. |
+| 09-AN · N2, wider profile | Replace the stored pointer in `COPY.OBJ` with one to `io_table`. Supply `TABLE.OBJ` directly and then through `IO.LIB`. Give it only eight bytes encoding 42 in `.rdata` and its ABI declaration. Then remove the payload or try to enter through the table. | Both valid links place the same read-only data and resolve the pointer without adding code from the table. Reject both invalid cases and preserve the previous executable. |

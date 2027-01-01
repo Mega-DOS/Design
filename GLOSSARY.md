@@ -530,6 +530,10 @@ The capacity protected from ordinary use so publication, recovery and reclamatio
 
 ### Building and checking software
 
+**Binary profile**
+
+The subset of a file format that tools agree to write and read for a particular target. Tools can support more of the format while keeping the same calling convention and **binary roles**.
+
 **Binary role**
 
 An intended use of a **program unit**. An object can be eligible for several roles. A linked image declares one. A role conveys no **grant**.
