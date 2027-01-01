@@ -31,6 +31,8 @@ A **notification** records pending work for an authorized recipient. Several arr
 
 A **signal** carries a meaning assigned by the runtime or Executive, such as a request to stop. Dispatch it at a cooperative checkpoint, through an interruptible wait or on a designated event thread. Do not inject arbitrary user handlers into a thread halfway through an allocator or shared-state update. A process can run multiple workers and handle events concurrently. This design must also work on one CPU.
 
+**Q192.** For an [interactive interruption](12-streams-and-pipes.md#interactive-console-input), the console service recognizes the configured action. Job control verifies the request and foreground target. The kernel delivers the authorized wake. The recipient's runtime dispatches the signal. A local stream failure can reach that runtime directly. Keep the control and preemption paths independent of cooperative handling.
+
 - A broken primary pipe can request orderly termination. A handler can react, clean up or continue. A diagnostic failure is independently reportable. See [pipe closure](12-streams-and-pipes.md#closure-and-failure).
 - A request to stop does not itself revoke grants. An authorized supervisor can still force termination of the entire process under [J4](01-jobs-and-memory.md#j4--completion-and-cancellation). Hardware faults, forced cancellation, preemption and developer BREAK retain their own paths.
 - A program that never checks its notifications can miss cooperative handling. It cannot disable kernel preemption or prevent an authorized stop.
@@ -45,6 +47,8 @@ Expose the concepts `now()` and `wait(sources, absolute_deadline)`. These names 
 4. Test simultaneous readiness on two CPUs, expiry racing cancellation, revocation while blocked and a notification between draining and rearming. Observe one completion, no stale waiter, no lost work and no double release. Cancelling a wait alone cannot roll back a delivered call.
 
 **Scheduled notifications.** The HAL reads counters and arms the hardware. The kernel retains enough independent timing for scheduling, deadlines, preemption and watchdogs. No public timer object is needed for one timed wait. A service can offer separately authorized alarms and calendar scheduling. For a recurring alarm keep the original cadence. If three periods elapse before the client runs, one wake can report three expirations. Schedule the next occurrence from the original series. Distinguish that count from the coalesced wake.
+
+**Q194.** A linked runtime keeps ordinary application timers and waits on the next kernel deadline. With a 500 ms period from time zero, a wake at 1,600 ms reports three expirations. The next is due at 2,000 ms. An optional service can own calendar or persistent scheduling. Keep preemption and watchdog enforcement independent of application timers. The Executive supervisor tends an armed watchdog.
 
 This contract extends [K4 waits](07-microkernel-and-hal.md#waits-and-faults). Keep the [A4 boot watchdog](04-execution-abi.md#bootstrap-handoff) in its specified platform ticks. A general alarm service, event library, multiple CPUs and a new wait ABI are outside the first HAL cleanup.
 

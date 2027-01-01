@@ -12,6 +12,10 @@ Keep the [first RAM workspace](specs/11-datasets.md#the-first-ram-workspace) and
 
 [Dataset administration and transfer](specs/11-datasets.md#the-fog) can evolve independently. Defer snapshot exchange between RAM and disk, conflict handling, retention tuning, specialized image write policies, clone management and any forensic recovery utility. No release number is assigned to them. The [permanent RAM service](specs/11-datasets.md#the-permanent-ram-volume) can gain restart support after the first multi-file builds work.
 
+**Executive startup and devices.** Compare the [two-stage startup](specs/10-executive-and-dos.md#two-stages-of-startup) with a QNX-inspired loader that assembles the complete Executive image at boot. Measure loading, verification, memory peaks, driver selection and recovery. Preserve process isolation. Explore a separate Plug-and-Play service for enumeration, USB changes, matching and reconfiguration. Safe withdrawal of existing device access already belongs to the base system.
+
+**Beyond simple disks.** Investigate logical volumes spanning disks, mirroring and RAID-like erasure coding. Define membership, failure, durability, degraded reads, rebuilds and the loader and recovery requirements before using such a volume for boot. The [initial storage boundary](specs/08-disk-and-recovery.md#authorizing-disk-extents) assumes simple partitions.
+
 ### Universal binaries
 
 Keep one complete, independently usable file per target. A **universal binary** adds an outer directory of those slices. Keep the usual extension and distinguish the forms by their contents. A single-target producer or recovery tool can continue to work with just the ordinary file. This is an optional extension to [04 A2](specs/04-execution-abi.md#a2--object-files-static-libraries-and-program-units).

@@ -78,7 +78,25 @@ Use UTF-8 with LF for native text. Put terminal functions and conversions such a
 
 Enhanced transport requires explicit agreement at both ends. Metadata can describe a format. An object transfer still requires authorized grants. Utilities offering richer output must also support the plain VNT text form. Refuse incompatible merged formats before starting work unless the user chooses a common representation or converter. Raw merging is an explicit choice and preserves no implicit record or origin information.
 
+### Interactive console input
+
+**Stage 1 (Q177–178, Q189, Q192–193).** The console service owns interactive input processing for each authorized connection. Provide serial input and output, video with a keyboard, or both. Never require an absent serial port for a usable local console. A display alone permits diagnostics. With no usable pair, withhold interactive readiness. The kernel and HAL can still protect and stop the machine. Preserve the separate [Stage 0 developer console](07-microkernel-and-hal.md#machine-monitor) rules.
+
+Keep one active operator console. Optional diagnostic output to another authorized connection uses bounded independent storage. A stalled mirror cannot block the active path. Switch control only to an authorized connection, isolating previous input, pending commands and approvals. Never combine drafts. Losing a device cannot promote an arbitrary input stream. Apply [direct input checks](10-executive-and-dos.md#the-protected-prompt-without-login) again at the protected prompt.
+
+| Input mode | Console service behavior |
+| --- | --- |
+| Cooked | Bounded line editing, echo, erase, line submission and configured control characters |
+| Character | Immediate character delivery with selected controls active |
+| Raw | Transparent bytes, including ASCII control characters |
+
+For example, Ctrl+C can request interruption in cooked mode. In raw mode deliver `0x03` to the application, even if the application uses that byte for Copy. Apply terminal conversions once at the chosen boundary with the VNT library. Keep binary streams raw end to end. A pipe or file containing the same byte cannot request terminal control.
+
+**Return to DOS** requires a protected action from the active console, independent of the foreground program. Use a reserved keyboard action or an unambiguous serial control indication outside ordinary data. No byte value alone can supply it on a transparent channel. The physical gesture and serial encoding remain to be specified and tested. Keep developer BREAK for the armed monitor. Restore DOS settings and input ownership, isolate background output from the protected display and let the displaced job continue. The operator can resume it, request cooperative interruption or separately authorize cancellation. None of these actions grants administrative rights.
+
 ## Live pipes
+
+**Activation (Q203).** A shared Executive process supplies pipes on demand. Admit its fixed cost to the Executive and each pipeline's work to its own job. Before starting any stage, establish the service, [reserve every participant and connection](10-executive-and-dos.md#starting-a-pipeline) and protect [progress in both directions](07-microkernel-and-hal.md#progress-on-a-live-pipe). Failure here starts no stages. Loss during operation fails the affected work. Never recreate queued bytes by replay. Retire only after the last endpoint, transfer, retirement and result obligation has settled. Ordinary file redirection, sequential commands and the console remain independent.
 
 **Q82–Q89.** An Executive service owns a bounded, ordered, one-way byte queue. The [pipeline coordinator](10-executive-and-dos.md#starting-a-pipeline) arranges a read grant and one or more write grants. Charge storage and pending work to the sponsoring job at admission. Establish the budget before starting the group. No hidden spool, unbounded growth, seek, replay or record boundaries. Running one tool to completion with a named intermediate remains a distinct operation.
 

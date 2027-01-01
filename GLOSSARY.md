@@ -62,6 +62,18 @@ The collection of system services that run in user space as part of the **core**
 
 The system **job** in which the **Executive** services share one **memory guarantee**. Each service runs in a separate **process**.
 
+**Executive supervisor**
+
+The initial **process** that starts the selected **Executive** services and manages their lifecycles. Each service owns its operational state.
+
+**Recovery object**
+
+An optional, complete version of service state retained in RAM for an authorized replacement during the same boot. Its contents are private to the service.
+
+**Job control service**
+
+The **Executive** service that supervises interactive sessions, tracks their work and handles authorized inspection, interruption and cancellation requests.
+
 **Monitor job**
 
 An optional developer **job** for debugging and tracing that extends the [machine monitor](docs/specs/07-microkernel-and-hal.md#the-monitor-job). Its lifetime is independent of the **Executive job**.
@@ -73,6 +85,10 @@ An optional **job** for shared [POSIX compatibility services](docs/future-goals.
 **Process**
 
 A program instance with a private address space inside a **job**. Its **threads** share that address space. A process is the smallest unit the system can forcibly terminate.
+
+**Process owner**
+
+The supervisor that has agreed to observe a **process** through completion. Its identity is independent of the creator, resource sponsor and **job** membership.
 
 **Thread**
 
@@ -205,6 +221,10 @@ The **machine monitor** in its first role as the interactive console for **Stage
 **Developer console**
 
 The console whose possession authorizes control of the **machine monitor** while it is armed. An ordinary **grant** to a console **stream** carries only the allowed byte operations.
+
+**Operator console**
+
+The one authorized interactive connection currently controlling the protected DOS session.
 
 **Monitor-entry grant**
 
@@ -490,7 +510,11 @@ One continuous, independently checked binding of a controller and namespace to a
 
 **Volume service**
 
-The protected service that owns physical allocation and root publication for a volume. It authorizes **block grants** for the file service and pager. The controller driver enforces them.
+The protected service that validates volume geometry and checkpoint roots, owns physical allocation and root publication and authorizes **block grants**. The controller driver enforces those grants.
+
+**File service**
+
+The service that interprets a filesystem's trees, maintains opens and sharing agreements, enforces file rights and manages file transactions.
 
 **Block grant**
 
@@ -603,6 +627,10 @@ The part of **Stage 0** that boots the machine, runs programs and supplies ordin
 **Workspace client**
 
 The protected **Stage 0** process that carries the operator’s file requests to the RAM or disk workspace and transfers bytes to and from monitor buffers. It acts as **publication owner** for authorized build products and needs a separate **grant** to select a working toolset.
+
+**File-command client**
+
+The resident **Stage 1** successor to the **workspace client**. It carries out authorized DOS file operations, including copies between filesystems.
 
 **Native toolchain**
 

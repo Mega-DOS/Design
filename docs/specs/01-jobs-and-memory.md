@@ -24,6 +24,10 @@ Every invocation must start with an explicit set of grants. This applies equally
 
 For example, a build gives the compiler permission to read project sources and headers and write diagnostics. It may delegate none of those rights. It also receives delegable read and write access to temporary work files. From that grant the compiler gives the assembler read access to one intermediate file and write access to one object file, with no further delegation.
 
+**Process ownership in Stage 1 (Q185–187).** At initialization designate an authorized [process owner](../../GLOSSARY.md#programs-and-authority) to supervise completion and collect the exit status. The owner must have agreed to this duty. Charge the observation and retained outcome before admitting the process. Recheck the association when making the process runnable. Choosing a process number, creating the child or paying its bills cannot establish ownership. Check rights to inspect, cancel, delegate or share memory separately. This rule leaves the [launch attempt](10-executive-and-dos.md#launching-a-tool) and the child's grant delivery intact.
+
+Choose **terminate** or **transfer** on owner loss. For transfer, reserve a willing, authorized successor at initialization. Serialize loss with exit and hand over the live responsibility once. If transfer cannot complete, terminate the process. Preserve an exit that already won. Neither transfer nor changing shells moves the process between jobs, extends a grant chain or evades job cancellation. A new owner gets no private memory or publication authority by succession. The [Executive supervisor](10-executive-and-dos.md#service-replacement) is the root exception. Its loss ends the operating session.
+
 ### J2 · Delegation
 
 A grant must identify a resource, its scope, the permitted operations, whether it can be delegated and the job that bounds its lifetime. A service grant also fixes the [interface view](10-executive-and-dos.md#local-interface-discovery) available through that grant. The representation belongs to 04.
@@ -135,7 +139,7 @@ Purging a buffer inside an ordinary guarantee must leave the full guarantee avai
 
 #### Enabling reserved swap
 
-Every boot starts with RAM alone. Stage 0 stays resident except for a separately authorized [offline replacement retry](02-reference-machine.md#when-the-tools-exceed-ram). In that retry and from Stage 1 onward, after the first independent storage read, the system may add reserved swap from the [VM dataset](08-disk-and-recovery.md#vm-dataset) once the [resident paging path](07-microkernel-and-hal.md#k3--memory-and-authority) is ready. Existing grants stay unchanged until a job requests an increase.
+Every boot starts with RAM alone. Stage 0 stays resident except for a separately authorized [offline replacement retry](02-reference-machine.md#when-the-tools-exceed-ram). In that retry after the independent read, or in Stage 1 after [protected prompt readiness](10-executive-and-dos.md#e2--from-the-first-process-to-the-prompt), the system may add reserved swap from the [VM dataset](08-disk-and-recovery.md#vm-dataset) once the [resident paging path](07-microkernel-and-hal.md#k3--memory-and-authority) is ready. Existing grants stay unchanged until a job requests an increase.
 
 For [P1](02-reference-machine.md#p1--two-workloads-to-demonstrate), use `S = 0` throughout interactive work. Only the offline rebuilds may use the declared allowance. Apply the ceiling once across all jobs. Space reserved on disk contributes nothing to admission while swap is disabled.
 

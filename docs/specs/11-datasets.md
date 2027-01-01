@@ -75,7 +75,7 @@ Use volume-relative references in the shared representation. A store supplies al
 | File service dies | Retain the last complete publication independently of the worker. Discard uncommitted edits. | Select and validate the recoverable checkpoint and consult [save receipts](08-disk-and-recovery.md#save-receipts). |
 | Machine resets or loses power | Contents are gone. | Recover the selected durable state. |
 
-For restart, have an owner outside the replaceable process retain grants to the volume pages and a bounded publication record. Give a replacement service fresh mappings, deliberately at different addresses in the test. Recover a complete tree, allocator and identity counters before admitting writers. Reopen using fresh authority. Never revive handles, locks or the dead service’s pointers. If ownership cannot be established, leave the volume unavailable. The exact owner and publication primitive need a prototype.
+For restart, have an owner outside the replaceable process retain grants to the volume pages and a bounded publication record. Give a replacement service fresh mappings, deliberately at different addresses in the test. Recover a complete tree, allocator and identity counters before admitting writers. Reopen using fresh authority. Never revive handles, locks or the dead service’s pointers. If ownership cannot be established, leave the volume unavailable. The [optional recovery object](10-executive-and-dos.md#service-replacement) can retain the bounded record in Stage 1. The RAM service must validate it against independently retained backing. Prototype the page retention and publication together before relying on recovery.
 
 ## The fog
 

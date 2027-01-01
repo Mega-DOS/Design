@@ -50,6 +50,8 @@ Use C23 and necessary assembly for the initial platform and toolchain under [#20
 
 Cross-building a critical output leaves its proof obligations intact. Cover every entry and all linked support, including shared helpers, under [C6](#static-stack-bounds). A separate RAM-only file service can remain ordinary while it has no persistent or recovery duties. Check a combined RAM and disk service as a whole. Likewise check the entire shared client build that can hold save authority even when using it with RAM alone.
 
+For the [Stage 1 startup](10-executive-and-dos.md#two-stages-of-startup) cover both supervisor entries. Include discovery in the proof for the volume service that starts read-only and later authorizes writes. Apply the workspace client's save rule to its file-command successor. Retaining an opaque object adds no service-specific decoder to the supervisor. This leaves the temporary six-module experiment below unchanged.
+
 ### First independent kernel build
 
 For [Design #49](https://github.com/Mega-DOS/Design/issues/49) and [Core #54](https://github.com/Mega-DOS/Core/issues/54), require separate entry evidence for three restricted outputs. The two kernel rows below describe a single link. The [path 5 kernel](04-execution-abi.md#first-independent-kernel) is the sole startup module. Link the support each output requires into that output. The monitor must still work after the loader’s last page is gone.
