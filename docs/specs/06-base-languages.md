@@ -302,9 +302,13 @@ Both readers belong to the call graph. Removing `const` makes the slots writable
 
 Privileged code must never recurse, directly, indirectly or through a tail call. The current C6 proof also rejects cycles in explicitly selected critical programs. Executive services outside that set may recurse. The native tools must check the complete set of possible calls in each restricted program unit. Separate translation of every file can succeed while the link still fails.
 
-1. Record direct calls and all possible indirect targets, including Objective-C method implementations before optimizations can hide a source cycle. Include calls introduced by compiler helpers.
-2. Resolve references across the selected COFF `.OBJ` files and selected `.LIB` members. Include assembly paths back into C. Reject unresolved targets and missing or incompatible call information.
+[Design #24](https://github.com/Mega-DOS/Design/issues/24) applies at build time to the [C1 roster](#stage-0-critical-components). Require the checks before publishing each restricted output, whether built interactively or in continuous integration. Ordinary programs, including the checker itself, may use recursion. Keep the proof records out of the loaded image. Launch requires no proof checker.
+
+1. **Check whole selected objects (Q150–Q152, Q163).** Apply [N2 selection](09-native-tools.md#selecting-objects-and-library-members) first. Check every definition in each direct object and selected archive member, including unused and optimized-away routines. Collect source calls before optimization. Preserve inlined dependencies and combine them with generated calls, tail transfers, assembly and synchronous callbacks in one graph.
+2. Verify a complete set of possible targets at each site. A conservative superset is acceptable. Check every included alternative, even if that causes refusal. A signature or an unchecked declaration cannot close an indirect call. Exclude an erased edge only with [evidence that its target lies outside the selection](09-native-tools.md#which-calls-survive-selection). Reject missing targets or incompatible evidence.
 3. Reject every cycle and identify a path. If `read_image` calls `read_from`, report `read_from → read_image → read_from` even when a test only selects `read_disk`. Two readers calling the same leaf are legal.
+
+If optimization erases `A → B` but B is selected and a generated cleanup calls back from B to A, reject the combined cycle. Each graph alone would miss it. A recursive debugging helper in the same object fails even if unused. Put it in a separate unselected member to exclude it. An unused, nonrecursive helper still needs valid evidence, but adds no stack cost to an entry that cannot reach it.
 
 For example, a restricted parser can push one record per open parenthesis and diagnose the first push beyond capacity. A compiler in ordinary userland may instead use recursive descent. Test its peak memory and handling of excessive nesting on the reference machine.
 
@@ -312,9 +316,13 @@ For example, a restricted parser can push one record per open parenthesis and di
 
 ### Static stack bounds
 
-For every restricted program unit, the linker must establish a finite, conservative upper bound in bytes for every execution stack before publishing the image. **If the linker cannot establish a bound, the build fails.** This includes assembly and imported code. At [the bootstrap service boundary](#assembly-contracts) prove all Mega-DOS use of the supplied stack. All threads, including ordinary user threads, still receive the allocation and guard protection described in [04 A5](04-execution-abi.md#stack-allocation-and-guard-pages).
+For every restricted program unit, the build must establish a finite, conservative upper bound in bytes for every execution stack before publishing the image. **If the verifier cannot establish a bound, the build fails.** This includes assembly and imported code. At [the bootstrap service boundary](#assembly-contracts) prove all Mega-DOS use of the supplied stack. All threads, including ordinary user threads, still receive the allocation and guard protection described in [04 A5](04-execution-abi.md#stack-allocation-and-guard-pages).
 
 An acyclic call graph bounds call depth. It cannot establish the size of a local array or the stack needed for interrupts. A variable-size local object is permitted when the tools can prove its maximum contribution to the frame on every path. A measured high-water mark or an unchecked size declaration cannot supply that proof. [09 N3](09-native-tools.md#required-stack-bounds) defines the link check.
+
+**Balance (Q167).** Check the stack pointer and live saved state through every path, including joins, loops, inline assembly, failure exits and restoration after a switch. A loop that takes and returns 16 bytes each iteration needs 16 bytes for that operation regardless of iteration count. Retaining 16 bytes per pass needs a verified bound (128 bytes for eight passes) and a matching unwind. Check alignment at each call and entry and the required stack and register state at each return. Reject unbounded growth, corruption of a parked frame or an unproved transition. A proof of termination is unnecessary for a balanced loop.
+
+**Asynchronous entries (Q154–Q155).** Hardware interruption can re-enter a suitable routine without creating a synchronous call cycle. Check that interrupted state survives and the routine permits such use. Bound every allowed overlap using [N3](09-native-tools.md#interrupts-and-stack-switches). A callback made before an operation returns remains a synchronous edge.
 
 ### Assembly contracts
 
@@ -328,7 +336,7 @@ The [A3 bootstrap adapter](04-execution-abi.md#preparing-to-leave-firmware) expo
 
 **Firmware stack (Q145).** Rely on conforming firmware to run its own services on the platform stack under the specified entry and call conditions. Identify the provision and assumptions for each supported platform. Keep the stack mapped and charged until switched away. Bound all Mega-DOS use from entry through the call instruction, parked frames, permitted local nesting, return, retries, stop paths and the final switch. Check that the declared budget fits the provision for the caller. Service internals are a platform dependency outside this proof. Do not assign them a zero-byte frame or require a vendor call graph. Apply the full native proof to all linked helpers and to all code after successful exit.
 
-**Developer monitor handoff.** The [machine monitor](07-microkernel-and-hal.md#machine-monitor) and its emergency stack require the same proof as the rest of the microkernel. Include all monitor work up to the explicit `go` transfer. At that point the operator takes control of the machine. No bound is claimed for the destination or any subsequent execution. This handoff gives no exemption for an unknown call, tail call or callback within the system. `run` retains all normal launch and protection requirements.
+**Terminal transfers (Q156).** Check the normal and panic entries of the [machine monitor](07-microkernel-and-hal.md#machine-monitor), including its emergency stack. Follow a tail jump to its callee. A jump instruction or a declaration such as `_Noreturn` alone cannot end a proof. Require the [verified exit contract](09-native-tools.md#interrupts-and-stack-switches) through the last transfer instruction. On image `go` check the incoming kernel independently. On raw-address `go` the operator owns execution after the transfer. Submission remains destructive in either case. `run` retains its ordinary launch and protection requirements.
 
 ## C7 · Enforcement and compiler selection
 

@@ -548,7 +548,11 @@ The **program unit** entered by the loader or **machine monitor** to start the *
 
 **Restricted build**
 
-A build requiring a complete proof of the possible calls and execution stack bounds under [06 C6](docs/specs/06-base-languages.md#c6--recursion-and-assembly). A critical **Executive** service can require this proof even when its language is Objective-C23.
+A build requiring a complete proof of the permitted calls, stack balance and execution stack bounds under [06 C6](docs/specs/06-base-languages.md#c6--recursion-and-assembly). A critical **Executive** service can require this proof even when its language is Objective-C23.
+
+**Stack bound**
+
+A proven upper limit on the bytes simultaneously in use on one execution stack. The [stack budget](docs/specs/09-native-tools.md#explicit-stack-budgets) is the amount the build allows before rounding for allocation.
 
 **Build component**
 

@@ -125,7 +125,7 @@ For each of the three feature sets take the bitwise union over all included obje
 
 | Producer | Consumer check |
 | --- | --- |
-| Compiler through assembler, or hand-written assembly | Emit one link-only `.mdabi` section per native COFF object. Check it against the COFF machine and requested target. Keep restricted-build call evidence in [`.mdcall`](09-native-tools.md#n3--what-must-pass-before-publication) independently. |
+| Compiler through assembler, or hand-written assembly | Emit one link-only `.mdabi` section per native COFF object. Check it against the COFF machine and requested target. For a restricted build with the native tools also emit [`.mdcall`](09-native-tools.md#bootstrap-call-records). A [host cross-build](09-native-tools.md#qualifying-the-checker) can carry the proof separately. All native objects still need `.mdabi`. |
 | Librarian and linker | Preserve the member records. Check every direct object and every selected member. Require compatible roles and the same ABI. Combine their requirements within the declared target limits and emit one canonical image record. Remove the input sections. |
 | Native image writer | Use a Mega-DOS PE subsystem and put the image record at the end of the DOS stub immediately before `PE\0\0`. Preserve the standard PE offset. Emit a real EFI application for the firmware path in A3. |
 | Inspector and loader | Require the subsystem **and** record for a native image. Check the requested role, machine, ABI and all requirements against the headers, actual target and available facilities. An image that only resembles a native image must fail before activation. |
@@ -240,7 +240,7 @@ The file SHA-256 in hex is `eb9761271869cb425ca852cf637f2cd3b72f81b5f57a023f02b0
 
 ### Initial stack size
 
-For [restricted builds](06-base-languages.md#c1--what-the-bootstrap-must-build), the linker checks the explicit stack budget under [09 N3](09-native-tools.md#explicit-stack-budgets). Programs outside the proof requirement, including unselected Executive services and the native tools, supply a stack allocation size without a static proof. Both use the same launch interface. The call graph and proof stay in the build.
+For [restricted builds](06-base-languages.md#c1--what-the-bootstrap-must-build), require a check of the explicit stack budget before publication under [09 N3](09-native-tools.md#explicit-stack-budgets). Programs outside the proof requirement, including unselected Executive services and the native tools, supply a stack allocation size without a static proof. Both use the same launch interface. The call graph and proof stay in the build.
 
 For a Mega-DOS user program, round the initial thread’s requested size up to a whole target page. [09 N2](09-native-tools.md#ordinary-program-stack-requests) resolves ordinary Stage 0 object requests before this step. Write that same byte count into both [PE32+ optional header fields](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#optional-header-windows-specific-fields-image-only), `SizeOfStackReserve` at offset 72 and `SizeOfStackCommit` at offset 80. Both are little-endian `u64` values relative to the optional header. A native unit manifest supplies the same size. Exclude the guard page.
 
