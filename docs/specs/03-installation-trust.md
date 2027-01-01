@@ -17,8 +17,8 @@ A fresh installation establishes an identity, the chosen distribution’s initia
 | Installation identity and permanent developer designation | Yes | Installation and explicit developer conversion |
 | Current distribution root policy and authority to sign new software | Yes | Verified policy transitions under T3 |
 | Evidence identifying installed software and its original authorization | Yes, with each retained copy | Established when the installation verifies the exact contents and their purpose |
-| Accepted and pending system and state pairs, trial status | Stable boot record governs selection | Trusted update, loader and health services within their respective roles |
-| System software and matching machine state | Revert together as an accepted pair | Authorized system snapshot and compatible state checkpoint |
+| Accepted and pending system and state pairs, trial status | Durable acceptance survives rollback. A single-use firmware authorization gates each installed trial. | Trusted update, loader and health services within their respective roles |
+| System software and matching machine state | Revert together as an accepted pair | Authorized system snapshot and compatible configuration branch |
 | Documents and personal preferences | Keep the latest user data | Ordinary user access controls |
 
 Installation services keep protected records in a separate dataset on `SYSTEM:` outside the snapshots that rollback can select. They must be readable without `CONFIG:`. Keep the installation binding, policy history and evidence for retained images independent of the running image's own trust store. Neither a machine nor a personal trust store may override the distribution's rules for admitting new core software.
@@ -86,15 +86,15 @@ Release immutability governs replacement authority. [06 C1](06-base-languages.md
 
 ## T5 · Trust during activation
 
-Use a stable boot record on `CONFIG:` outside the checkpoints it selects. It identifies the accepted and pending pairs independently of the configuration database schema. Check new software at admission and verify installed contents at each boot under T3. A boot record alone can never authorize an image.
+The protected boot record identifies the accepted and pending pairs independently of the configuration database schema. Store it on `CONFIG:` outside the branches it selects. The ESP holds the primary boot configuration. Its `CURRENT` choice follows durable acceptance under [05 B1–B2](05-boot-policy.md#b1--trusted-inputs-at-loader-entry). Check new software at admission and verify installed contents at each boot under T3. A boot record alone can never authorize an image.
 
-**Worked example.** The stable loader initially selects snapshot A on `SYSTEM:` with checkpoint 7 on `CONFIG:`. The updater stages B on the same system partition and prepares 8 from a copy of 7. A compatible update can reuse a checkpoint. The stable disk loader remains in place for ordinary system updates.
+**Worked example.** The stable loader initially selects snapshot A on `SYSTEM:` with branch 7 on `CONFIG:`. Stage B on the same system partition. At coordinated restart fork branch 8 from the final revision of 7. Compatible branches can share unchanged storage. Keep their writable state separate. The stable loader and ESP remain unchanged during an ordinary upgrade.
 
 | Event | Required result |
 | --- | --- |
 | Staging or migration fails before activation | Preserve the last working pair. Never start a mixture of A and B. |
 | The loader rejects B before handoff | Immediately try the latest intact, compatible accepted pair with its own manifest. If none works, enter independent recovery. |
-| A trial begins | Preserve the accepted pair. Before transferring control, durably record the attempt or skip the trial if that cannot be done. |
+| A trial begins | Preserve the accepted pair. Before transferring control, durably consume the exact firmware authorization or skip the trial. The loader leaves native storage read-only. |
 | Power fails after the attempt but before acceptance | On the very next boot use the latest usable accepted pair. Never automatically retry B. |
 | The health service confirms B | Keep A/7 as the fallback through machine migration and mandatory service checks. |
 | The health service accepts B/8 | Make the pair the default only when acceptance is durable. |
@@ -112,7 +112,7 @@ Keep two independently verified, immutable, stateless local recovery images. Rel
 
 **Repair and installation.** Use the [same environment](05-boot-policy.md#b6--independent-recovery) for local recovery and installation media. Repair preserves the established identity, publisher, mode, policy and user data. If continuity cannot be established, report what was lost. The owner can explicitly choose a fresh installation and reconnect an intact `USER:` volume under the new machine's access rules.
 
-Recovery can install a minimal working DOS system offline from its own files. Use distinct recovery and system manifests for the shared binaries. Permission to boot recovery alone cannot authorize a new system installation. A full installation may obtain additional components and updates from media or the network. The [P1 workstation](02-reference-machine.md#p1--two-workloads-to-demonstrate) still has to rebuild and boot itself twice offline. The minimal installation need not include the development tools.
+Recovery can install a minimal working DOS system offline from its own files. An image prepared elsewhere arrives without acceptance. The authorized installer on the target registers the loader and arms the [first trial](05-boot-policy.md#b2--stage-and-arm-one-trial). Only running health checks can establish acceptance. Use distinct recovery and system manifests for the shared binaries. Permission to boot recovery alone cannot authorize a new system installation. A full installation may obtain additional components and updates from media or the network. The [P1 workstation](02-reference-machine.md#p1--two-workloads-to-demonstrate) still has to rebuild and boot itself twice offline. The minimal installation need not include the development tools.
 
 ## Acceptance cases
 

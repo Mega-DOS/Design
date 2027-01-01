@@ -406,6 +406,10 @@ Durable evidence that a particular **save ID** published a particular **object r
 
 The build’s protected account of the exact tools, inputs and instructions for a Stage 0 trial, including the confirmations it obtained. Listing an **object revision** does not keep its contents available.
 
+**Developer SDK**
+
+The complete, independently selectable set of development tools and support files bound to `DEVELOPER:` for a job.
+
 **Selected toolset**
 
 The complete working set explicitly retained for Stage 0 recovery, including the exact **object revisions** of its tools, original inputs and build instructions. It can survive replacement of their ordinary names and expiry of their **save receipts**.
@@ -512,6 +516,14 @@ One continuous, independently checked binding of a controller and namespace to a
 
 The protected service that validates volume geometry and checkpoint roots, owns physical allocation and root publication and authorizes **block grants**. The controller driver enforces those grants.
 
+**Volume instance**
+
+A runtime identity assigned by the **volume service** to one continuously verified mount. Distinct mounts of identical recovery bytes have distinct identities. A file service replacement can preserve it while storage continuity holds.
+
+**Filesystem capabilities**
+
+Inspectable operations and guarantees of a mounted filesystem, such as private editing and **atomic save**. Availability alone grants no authority.
+
 **File service**
 
 The service that interprets a filesystem's trees, maintains opens and sharing agreements, enforces file rights and manages file transactions.
@@ -527,6 +539,10 @@ A contiguous region of filesystem blocks used to guide placement and combine nea
 **Volume Parameter Block (VPB)**
 
 A summary of a native volume’s identity, geometry and placement for disk utilities. The first and last blocks each hold a copy. Optional fields describe write preferences and the last checkpoint recorded at clean close. Only the checkpoint rings can lead a native reader to the current tree.
+
+**Partition checkpoint**
+
+A generation of the durable roots, allocator state and publication evidence of one native partition. Four separately located copies describe one generation.
 
 **Checkpoint ring**
 
@@ -704,17 +720,21 @@ Authority to change machine-wide settings, registrations and service policy with
 
 A read-only version of the installed system software.
 
+**Configuration branch**
+
+A separately writable history of machine state on `CONFIG:`. It can advance through several **state checkpoints** while the selected **boot pair** stays the same.
+
 **State checkpoint**
 
 A recoverable version of machine-wide state compatible with a **system snapshot**. Personal files and preferences have a separate history.
 
 **Boot pair**
 
-A **system snapshot** and the compatible **state checkpoint** selected together for startup.
+A **system snapshot** and its compatible **configuration branch**, selected together. Each boot binds the exact durable state observed on that branch.
 
 **Boot record**
 
-The small, stable record of the accepted **boot pair**, any pending pair and the status of a **trial**.
+The protected installation record on `CONFIG:` of the accepted **boot pair**, any prepared pair and durable startup results. The ESP selection `CURRENT` follows acceptance. A separate single-use firmware variable authorizes the installed **trial**.
 
 **Release manifest**
 
