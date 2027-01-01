@@ -4,7 +4,7 @@
 
 **Draft for review** · Independent foundation for 04 Execution ABI and 05 Boot policy
 
-The [bootstrap system](../../GLOSSARY.md#machine-and-installation) has two milestones on the same reference machine. In Stage 0 the toolchain rebuilds itself and gives us the means to [build the first workstation](09-native-tools.md#building-the-first-workstation) on Mega-DOS. In Stage 1 the whole DOS workstation rebuilds itself. [P1](#p1--two-workloads-to-demonstrate) tests the Stage 1 workstation.
+The [bootstrap system](../../GLOSSARY.md#machine-and-installation) measures two milestones on the same reference machine. In Stage 0 the toolchain rebuilds itself and gives us the means to [build the first workstation](09-native-tools.md#building-the-first-workstation) on Mega-DOS. In Stage 1 the whole DOS workstation rebuilds itself. [P1](#p1--two-workloads-to-demonstrate) tests the Stage 1 workstation.
 
 **Must** identifies a requirement. M2 fixes the first demonstration machine. Proposed mechanisms and test fixtures remain open for measurement. See the [glossary](../../GLOSSARY.md), [01 · Jobs and memory](01-jobs-and-memory.md) and [03 · Installation trust](03-installation-trust.md).
 
@@ -20,7 +20,13 @@ The [bootstrap system](../../GLOSSARY.md#machine-and-installation) has two miles
 
 ## M2 · x86-64 reference configuration
 
-[ADR 0006](../adr/0006-first-reference-machine.md) selects an x86-64 PC, UEFI and NVMe. Run Stage 0 and [P1](#p1--two-workloads-to-demonstrate) with **128 MiB of physical RAM (134,217,728 bytes)** from reset through the final native rebuild. **64 MiB is a stretch goal.** Record the smallest complete run and the performance costs of reducing memory. Keep the same protection and accounting rules at every size.
+[ADR 0006](../adr/0006-first-reference-machine.md#amendment-for-adaptive-memory) selects an x86-64 PC, UEFI and NVMe. **Measure at 128 MiB of physical RAM (134,217,728 bytes) from reset.** Keep **64 MiB** as a stretch goal. Record the smallest complete run and the performance costs of reducing memory.
+
+**Two results (Q146).** For the [workstation preview](https://github.com/Mega-DOS/Design/issues/47), Stage 0 exit and [Stage 1 P1](#p1--two-workloads-to-demonstrate), attempt the respective workload on the reference configuration. Record the outcome, actual map and measured peak. On refusal report the first failed operation, requested and available pages, limiting placement or other cause and work left untested. Mark unavailable measurements explicitly. A shortfall stays visible.
+
+Functional qualification requires the complete demonstration at one declared configuration, which may have another RAM size. Keep the declared size fixed across resets, comparisons and generations. Preserve the required candidate, engine, firmware and port coverage. Report each configuration separately. Never combine partial runs. Report both results even when the same run suffices. Changing RAM grants no exception to protection, proofs, commitments, recovery or swap limits. Keep interactive work swap-free.
+
+This revises the memory criterion for preview and P1. Keep published checks in force pending review and corresponding changes to those gates. [Design #21](https://github.com/Mega-DOS/Design/issues/21) still needs whole-workstation measurements.
 
 | Function | Reference configuration | Evidence to retain |
 | --- | --- | --- |
@@ -44,13 +50,15 @@ Pin the emulator build, CPU, versioned machine, firmware and device options for 
 
 ## M3 · Physical accounting
 
-**Count only verified releases.** The 128 MiB limit applies from reset. It assumes no particular amount of memory will return from firmware. On each boot, charge every outstanding claim until the allocator verifies release. The [provisional budget](../../research/workstation-memory.md#what-the-guest-measured) models 49 MiB withheld before release and 7 MiB after release on the measured Stage 0 cold boots. Use the actual map for [P1](#p1--two-workloads-to-demonstrate).
+**Count only verified releases.** Use the declared size from reset. Assume no fixed return from firmware. On each boot, charge every outstanding claim until the allocator verifies release. The [provisional budget](../../research/workstation-memory.md#what-the-guest-measured) models 49 MiB withheld before release and 7 MiB after release on the measured Stage 0 cold boots. Use the actual map for [P1](#p1--two-workloads-to-demonstrate).
 
 Use the complete guest physical RAM map. Count reserved and firmware-owned RAM, additional memory banks, the boot image, resident services, live tables, stacks, caches, I/O buffers, editor and build tools. Count a shared physical page once and every extra translation structure at its real size. The host must supply no uncounted guest workspace or build steps. Explicit intermediate files on persistent storage are allowed.
 
 Report installed RAM, reservations, peak physical use, resident minima and committed maxima separately. Enforce [01 J5](01-jobs-and-memory.md#j5--admission-and-ordinary-allocation). Reclaim loader memory only after its last use. Measure handoff, the first independent disk read, pager startup if used, the largest compilation and the final link. Include the pager’s code, tables, buffers and working frames in RAM. Report swap capacity reserved, peak swap use and bytes paged in and out separately from intermediate files and persistent outputs.
 
-**Physical page count.** With the proposed 4 KiB page size, 128 MiB contains exactly 32,768 physical page frames. The 64 MiB stretch run has 16,384. Reserved frames count toward that total. Verify the installed byte count across all RAM banks against the physical memory map and reject any reference run that exceeds the limit.
+**Physical page count.** With the proposed 4 KiB page size, 128 MiB contains exactly 32,768 physical page frames. The 64 MiB stretch run has 16,384. Reserved frames count toward that total. Reconcile installed bytes with independently discovered banks, known holes and the actual map on every run. A different byte count disqualifies the reference result.
+
+**Partial use (Q147).** Permit a safely managed subset only with complete coverage. Charge each known excluded bank or partial range as reserved, with its extent and reason. Report installed, excluded, managed and currently free amounts separately. For example, withholding a 64 MiB bank on a 192 MiB machine still gives a 192 MiB run. Keep all mandatory backing and placements provable. Reject ambiguous aliases, missing coverage, unrepresentable reservations or an insufficient remainder. Never discard the end of a map to fit a table.
 
 ## M4 · From disk loader to independent operation
 
@@ -62,7 +70,7 @@ Trust the platform and firmware while they control boot, including the device tr
 
 1. **Read the boot device.** Use a small platform interface backed by platform storage services or a minimal native reader. On the reference PC, use UEFI storage services. The stable loader and its configuration file live on the EFI System Partition. Its static partition and filesystem libraries locate the installation and read the boot record on `CONFIG:`.
 2. **Assemble one image in RAM.** Select a permitted system and state pair under 03. For a release, verify the manifest and select only the matching startup modules and dependencies. Load the kernel, storage driver and everything needed to make the first independent read. Reject an incomplete or unauthorized combination before handoff and follow the fallback rules in 03.
-3. **Transfer control.** Finish loader requests and describe the live image and reserved memory to the kernel. Preserve all pages that firmware or devices may still reach through the transition. The exact handoff format belongs to 04. Placing components directly in their final pages is a proposed way to avoid a second complete copy.
+3. **Transfer control.** Finish loader requests and describe the live image and reserved memory to the kernel. Preserve all pages that firmware or devices may still reach through the transition. Before each exit attempt check the [whole takeover](04-execution-abi.md#preparing-to-leave-firmware). Include simultaneous copies during the fixed kernel move and the [inventory](07-microkernel-and-hal.md#the-first-native-page) that precedes it.
 4. **Contain devices and start isolated drivers.** The HAL retires inherited device access and establishes isolation before user work. The persistent microkernel enforces memory protection, scheduling, interrupt delivery and messaging. After handoff all peripheral drivers, including storage and console, run in user space with explicit grants. While the [machine monitor](07-microkernel-and-hal.md#machine-monitor) is armed, the HAL retains COM1 and mediates byte I/O for the console driver. The first OS disk read must succeed without calling back into the loader.
 
 The loader must leave sufficient memory for those first processes and their page tables. A common image confers no common privilege or address space.
@@ -149,7 +157,8 @@ Use hardware protections where the port and tools support them. On x86-64, [eval
 | 02-AE · M4 | Substitute an independently signed service after the first read. Then replace the named file after verification. | Reject the wrong selection before launch or trial confirmation. In the second case execute only the protected verified copy. Repeat for a replacement. |
 | 02-AF · M5 | Remove confinement, change one member of an approved pair, or remove the disk fence. | No P1 exception. Outside P1 only the exact approved and disclosed exception can use unconfined DMA. No exception permits an unsafe write. |
 | 02-AG · Stage 0 | Remove the pager and attempt the complete offline tool replacement. If memory runs short, repeat on the same configuration under the [retry rules](#when-the-tools-exceed-ram). Try an extra page, a larger second allowance, unverified slots, a pinned page and a fault with scheduling stopped. | Record both runs. Refuse unjustified capacity or eviction. Only ready backing counts. No stopped path needs a page-in. Keep 02-AA and 02-AB independent. |
-| 02-AH · M3, P1 | Compare the [same successful translation](../../research/memory-targets.md#a-warning-on-a-successful-translation) against two planning targets. Separately add a physical page above 128 MiB or enable swap during interactive work. | Report the owner, target, measured peak, reserve, difference and pending review. Keep the valid translation. Neither altered run qualifies. Report the Stage 0 retry and Stage 1 offline comparison separately. |
+| 02-AH · M3, P1 | Compare the [same successful translation](../../research/memory-targets.md#a-warning-on-a-successful-translation) against two planning targets. Separately add a physical page above 128 MiB or enable swap during interactive work. | Report the owner, target, measured peak, reserve, difference and pending review. Keep the valid translation. Extra RAM invalidates the reference result. Interactive swap fails functional qualification at every size. Report the Stage 0 retry and Stage 1 offline comparison separately. |
+| 02-AI · M2–M4 | Miss the 128 MiB target by one page. Complete the same workload at a declared larger size. Then mix generations, drop the reference attempt or hide an excluded bank. | Keep the shortfall alongside the separate functional success. Reject each incomplete claim. An unaccounted bank also prevents takeover. |
 
 ## Stage 0 · Self-hosting tools
 
@@ -171,7 +180,7 @@ Start with all live state resident in RAM. Use hardware address translation, pag
 
 ### When the tools exceed RAM
 
-Try the entire offline replacement with zero swap first on the one-CPU, 128 MiB Q35 machine. Record the first shortage, requested and available pages, and simultaneous lifetimes under [M3](#m3--physical-accounting). Run tools sequentially, release dead storage, remove avoidable copies and try practical workspace reductions including explicit scratch. Account for what still has to coexist. A resident shortage, an unproved bound or a tool’s own fixed limit cannot be cured by adding backing.
+Try the entire offline replacement with zero swap first on the one-CPU, 128 MiB Q35 machine and at any other size claimed for functional qualification. Record the first shortage, requested and available pages, and simultaneous lifetimes under [M3](#m3--physical-accounting). Run tools sequentially, release dead storage, remove avoidable copies and try practical workspace reductions including explicit scratch. Account for what still has to coexist. A resident shortage, an unproved bound or a tool’s own fixed limit cannot be cured by adding backing.
 
 Only a measured remaining need for pageable working data permits a separately authorized retry. Set one system-wide allowance to the justified need, at most **32 MiB** (8,192 pages of 4 KiB). Charge the entire resident paging path first. Hold the allowance fixed from the start of replacement through reset, clean repeat and tests. Use the [VM dataset](08-disk-and-recovery.md#vm-dataset) in the native workspace partition. Size the test disk for the exclusive reservation **and** the ordinary workspace, recovery set and cleanup. Repeat the zero-swap comparison on that same configuration with the same inputs and requests. Keep [K3](07-microkernel-and-hal.md#k3--memory-and-authority) in force on every boot. Until backing is verified, count zero.
 
@@ -203,7 +212,7 @@ Use a shared freestanding bitmap renderer with a fixed-width font, foreground an
 
 **Scope.** P1 demonstrates interactive work and complete system self-hosting at Stage 1. Both rebuild generations reproduce the same Stage 1 base system. The second generation tests whether the tools produced by the first can do the job again.
 
-**Acceptance.** Both workloads must finish on the [128 MiB machine](#m2--x86-64-reference-configuration) with every optional allocation and increase denied. Start each workload with an empty [RAM volume](11-datasets.md#the-permanent-ram-volume). Charge its contents and metadata as they grow. Keep them resident. A graphical desktop is outside the demonstration.
+**Acceptance.** Both workloads must finish under [M2](#m2--x86-64-reference-configuration) at the same declared size with every optional allocation and increase denied. Start each workload with an empty [RAM volume](11-datasets.md#the-permanent-ram-volume). Charge its contents and metadata as they grow. Keep them resident. A graphical desktop is outside the demonstration.
 
 | Workload | Usable swap for the whole machine | Required result |
 | --- | --- | --- |

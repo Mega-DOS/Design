@@ -81,6 +81,8 @@ Before reusing memory, the implementation must retire stale mappings and cached 
 
 **Admission.** Count in whole pages. Let `R` be RAM available for ordinary jobs after unavailable RAM, system reserves, admission costs and protected extras. Let `S` be usable capacity in swap set aside exclusively for these jobs. Include the pager’s resident workspace in system reserves. Count neither unreserved free disk space nor a second copy of the same backing. Use zero for `S` until [storage and paging are ready](#enabling-reserved-swap) and whenever swap is disabled.
 
+Derive `R` from the [native frame inventory](07-microkernel-and-hal.md#the-first-native-page) and current obligations. Exclude unmanageable ranges, conditional releases, bootstrap claims still live, bookkeeping and both levels of protection in J8. Deduct each cost once. Recompute before admitting work or increasing a guarantee. If usable capacity shrinks, protect existing promises and refuse new ones that no longer fit. A larger installed total alone earns no credit.
+
 | Test across admitted jobs | Required bound |
 | --- | --- |
 | Resident capacity | `sum(max(m, pinned ordinary pages)) ≤ R` |
@@ -146,6 +148,8 @@ Never remove backing needed by an outstanding guarantee. If the system promises 
 **The user must retain control when ordinary capacity runs out.** Before admitting work, ensure the system can still reach the [prompt](10-executive-and-dos.md#e3--keeping-control-of-a-build) and perform one authorized, user-directed file operation at a time. Keep job inspection, termination and fault handling available even while that operation is blocked. Assume the offending job never cooperates and no further discretionary allocation succeeds.
 
 Every admitted operation **must retain enough capacity to fail safely**. Include cancellation, unwinding, releasing reservations, settling or reconciling effects already accepted and returning a bounded result. Check this before each step that creates another obligation. Count shared reserves against everything that can need them at once. Never depend on releasing a resource that the same cleanup still needs.
+
+**Two levels of protection (Q143).** From entry, keep an independent resident path to handle a fault, contain access and stop or reset under [K7](07-microkernel-and-hal.md#k7--recovery-or-system-stop). Protect its code, data, stacks, tables and device controls through every transition. It needs no new allocation, pager, console or functioning job. In addition, reserve the worst simultaneous cost of operational recovery as obligations arise. Include the prompt and file operation once offered, outstanding I/O, cancellation and teardown. If a step needs 32 frames for recovery and only 20 are available, 12 still in use by a retiring device cannot close the gap. Defer or refuse the step until all 12 are safely free. Never lend emergency backing to meet that cost.
 
 Use the same rules for sponsorship, reservation, release, cancellation and inspection across services. Each owner chooses the units and controls needed to protect progress and data integrity.
 

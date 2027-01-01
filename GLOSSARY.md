@@ -570,7 +570,11 @@ A behavior the tools track from an operation through the paths that can invoke i
 
 **Reference machine**
 
-The target on which Mega-DOS must demonstrate an interactive workstation and complete offline self-hosting within a fixed physical memory budget. [02 M2](docs/specs/02-reference-machine.md#m2--x86-64-reference-configuration) defines the current machine. [P1](docs/specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) requires interactive work without swap and caps **reserved swap** for offline rebuilds.
+The fixed configuration used to measure each required workload. [02 M2](docs/specs/02-reference-machine.md#m2--x86-64-reference-configuration) distinguishes meeting its memory target from qualifying a complete run at another declared size. [P1](docs/specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) requires interactive work without swap and caps **reserved swap** for offline rebuilds.
+
+**Frame inventory**
+
+The kernel’s [account of physical memory](docs/specs/07-microkernel-and-hal.md#the-first-native-page). It identifies the backing in use, the ranges withheld from allocation and the pages safe to offer.
 
 **Bootstrap system**
 

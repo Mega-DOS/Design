@@ -12,7 +12,13 @@ The [named boot experiment](../../research/small-uefi.md#booting-through-a-named
 
 The original AArch64 machine and 16 MiB ceiling forced us to account for the whole system. [Disk boot experiments](../../research/small-uefi.md) showed how much that ceiling would make the firmware choice drive the design. At 64 MiB the PC reached the loader with less than 16 MiB free before leaving boot services. At 128 MiB it had almost 80 MiB free at that point.
 
-Use **128 MiB from reset** for [both P1 workloads](../specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) and **64 MiB as a stretch goal**. Measure smaller working sets alongside response time and build time. Spend memory where the measured benefit warrants it. The supported minimum remains to be demonstrated. This changes the workstation budget in [ADR 0002](0002-restricted-c.md) and [ADR 0003](0003-core-and-userland.md) and leaves their language rules intact.
+**Original decision.** Use **128 MiB from reset** for [both P1 workloads](../specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) and **64 MiB as a stretch goal**. Measure smaller working sets alongside response time and build time. Spend memory where the measured benefit warrants it. The supported minimum remains to be demonstrated. This changes the workstation budget in [ADR 0002](0002-restricted-c.md) and [ADR 0003](0003-core-and-userland.md) and leaves their language rules intact.
+
+## Amendment for adaptive memory
+
+[Design #51](https://github.com/Mega-DOS/Design/issues/51) (Q137–Q148) keeps the **128 MiB** run mandatory as a measurement. It supersedes the use of that size as a condition of functional acceptance. Even two boots with identical installed RAM can differ by the last page needed for takeover. Use verified physical ranges, charge live claims and protect recovery before offering capacity. Let a complete demonstration at another declared size qualify on its own merits. Report a missed target alongside it under [M2](../specs/02-reference-machine.md#m2--x86-64-reference-configuration).
+
+Keep the firmware stack and rely on conforming services through exit. A separate stack for calls would add another transition without removing the platform dependency. Forbid firmware callbacks in the bootstrap. Reserve a small workspace inside the kernel so both disk entry and monitor replacement can build the [native inventory](../specs/07-microkernel-and-hal.md#the-first-native-page) without a firmware allocation dedicated to that purpose. Establish ownership before moving the kernel. Keeping it in the fixed load area would obstruct the next image `go`.
 
 ## Consequences
 

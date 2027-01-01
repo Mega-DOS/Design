@@ -14,6 +14,8 @@ An existing convention gives assembly authors, compiler writers and language run
 
 Only the firmware adapter speaks the firmware calling convention. On UEFI x64 it handles entry, outgoing calls, callbacks and any future runtime services. The adapter owns argument conversion, stack space and register preservation in both directions. A platform can omit that adapter when booting another way.
 
+**Bootstrap scope (Q141, Q145).** [A3](../specs/04-execution-abi.md#preparing-to-leave-firmware) permits the designated entry and calls that return normally. Keep the firmware stack through UEFI execution. The adapter would own any future callbacks, but none are permitted during bootstrap. This keeps the platform dependency at named service calls and leaves every Mega-DOS entry subject to [C6](../specs/06-base-languages.md#assembly-contracts).
+
 The loader surrenders the machine by [jumping to the kernel’s stub](../specs/04-execution-abi.md#a3--disk-loader-entry-and-kernel-entry). The stub makes the first C call on the kernel’s own stack. The future monitor image command follows the same path. Neither offers a caller to return to. The record can change from private `QMD0` to shared `MDBH` on the [ADR 0008 schedule](0008-bootstrap-handoff.md) without changing the transfer.
 
 Each CPU port binds the same address and length to its natural argument registers. Process entry uses its own [launch record and privilege level](../specs/04-execution-abi.md#a5--program-launch). Traps, interrupt frames and language-specific runtime contracts have separate specifications. None creates an alternate native C calling convention.
