@@ -664,6 +664,14 @@ The protected release software required for startup, basic operation, security, 
 
 An **installation** permanently designated for modifying the core. A fresh installation on the same machine has a different identity.
 
+**Local operator**
+
+The person controlling the machine at its trusted local console.
+
+**Machine administration**
+
+Authority to change machine-wide settings, registrations and service policy within the rules of the **installation**.
+
 **System snapshot**
 
 A read-only version of the installed system software.
