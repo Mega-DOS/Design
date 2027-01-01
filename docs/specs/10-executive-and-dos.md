@@ -347,6 +347,25 @@ Capture fixes the choice of root. A file saved in A can still change. Pass a pin
 
 Present [`RAM:`](11-datasets.md#the-first-ram-workspace) through the file service using ordinary directory grants. For later [dataset administration](11-datasets.md#three-relationships), distinguish browsing an immutable snapshot from following a live mount. A user can find a clone beside a large image even when the image itself contains no directories. Check current authority for both views.
 
+### Opening a relative name
+
+The personal machine has one human operator. Assign permissions by the role each program performs and enforce them through live grants. Programs need no separate user accounts. A program name or a role claimed in a message gives no authority.
+
+| Role in the first RAM build | Authority |
+| --- | --- |
+| Compiler | Read the source open. Look up and read headers under `include` without listing that directory. |
+| Workspace client | Prepare directories, create or replace named build products and hold their transactions as authorized by the operator. |
+| Assembler or linker | Write the assigned product stream. The linker can also look up and read the object. Write access alone cannot publish. |
+| Tool using scratch | A separate grant can allow creation, private editing, publication and deletion within `scratch` alone. |
+
+**One lookup.** Call the file service on the chosen directory grant. Resolve `sys/types.h` in one [A6 request](04-execution-abi.md#calling-a-service). Reserve 32 bytes for operation fields and allow up to 224 bytes of counted relative path, including slash separators. Compare [exact spelling](12-streams-and-pipes.md#names-and-redirection). In this trial reject inconsistent lengths, NUL, empty components, `.`, `..`, a leading slash or a volume switch. No parent search, aliases or fallback to another root. Check the whole request before effects. Check traversal at each directory, lookup for the name and the requested access to the final object. A missing entry, wrong kind or denied step leaves the tree and existing opens alone.
+
+**Delivery.** Under [D13 sharing](08-disk-and-recovery.md#d13--access-sharing-and-visibility) and [K5 reply delivery](07-microkernel-and-hal.md#returning-grants), give the caller a new local handle to the final open, initially at zero. For an atomic edit deliver the open and its sole transaction grant together. Never expose intermediate handles. Recheck the issuing authority and directory chain through delivery. On abandonment release provisional locks, grants and reservations. A correctable reply error alone leaves the call live.
+
+**Lifetime.** Bind both issued targets to that directory grant’s revocation chain. Closing the directory handle ends that use alone. Revocation cuts off the derived grants, including delegations, while independent grants survive. Settle accepted work and hold each reference through [its actual last use](07-microkernel-and-hal.md#shared-target-lifetime). An open continues to address its object even when the name disappears.
+
+**Position.** Apply [the shared cursor rule](#opens-and-delegation). Require the seek right and a visible seek interface for an absolute position from zero through the current end of the selected stream, inclusive. Refusal leaves the cursor alone. A writer can extend its draft at EOF. Reading a header through another open cannot consume source bytes.
+
 ### Proposed object manager
 
 Give the Executive a single namespace rooted at `/`. The **object manager** constructs named views of its subtrees. An application can see `SRC:` without being able to enumerate `/Volumes` or reach adjacent projects. The paths below illustrate the model. Their spelling and the visibility of absolute paths remain open.
@@ -548,3 +567,5 @@ The [full-screen and windowed application experiment](../future-goals.md#graphic
 | 10-AU · E3–E4 | Deny one unit from each job and system pool. Repeat at exact fit. Fill the pipe, then fail the assembler’s last grant or lose its launch reply. | A known shortage starts nothing. A refusal after startup stops the compiler. Resolve an uncertain attempt once. No spare reader, repeated child or published draft. |
 | 10-AV · E3–E5 | Lose the coordinator during staging, after commit and after save acceptance. Race supervisor cleanup with cancellation. Try a stale job, an unrelated draft and a second save. | Preserve the actual child and transaction decisions. Only authorized interests can read them. Restore safe charges once and retain every unsafe charge. The editor survives. |
 | 10-AW · E4 | Run the same tools with a pipe and with a named intermediate. Let the reader succeed before the producer reports 04-Y. Repeat with a lost optional log, then require the log. | Keep the old executable for a failed producer or a missing required log. Report optional loss separately. Only the owner can publish a successful result. |
+| 10-AX · E1, E4 | Try paths of 224 and 225 bytes, missing traversal, a case change, an escaped root and listing with lookup alone. Open the header twice and delegate one open without seek. | Only authorized exact paths resolve. The delegate advances the shared position by the actual read count. The second cursor stays independent. Denied or out-of-range seeks move neither. |
+| 10-AY · E4 | Close a directory handle, then revoke its chain with a derived open live. Repeat during writable open delivery. Try to publish a product through a scratch grant. | Close preserves the open. Revocation ends only dependent access. Interrupted delivery leaves no half pair or provisional lock. A tool can publish its own temporary file and cannot publish the build product. |

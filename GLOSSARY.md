@@ -314,6 +314,10 @@ The sole holder of the nondelegable **grant** to the **transaction** for an atom
 
 An **object** that keeps a caller’s position while listing a directory view.
 
+**Directory grant**
+
+A **grant** rooted at a particular **directory**. It can allow a **process** to look up and open named children without letting it list their names.
+
 **Namespace view**
 
 An **object** exposing a selected set of **bindings** from the Executive namespace. A view can include captured and explicitly live name tables.
@@ -586,7 +590,7 @@ The part of **Stage 0** that boots the machine, runs programs and supplies ordin
 
 **Workspace client**
 
-The protected **Stage 0** process that carries the operator’s file requests to the RAM or disk workspace and transfers bytes to and from monitor buffers. Saving a draft requires explicit owner authority. Selecting a working toolset needs a separate grant.
+The protected **Stage 0** process that carries the operator’s file requests to the RAM or disk workspace and transfers bytes to and from monitor buffers. It acts as **publication owner** for authorized build products and needs a separate **grant** to select a working toolset.
 
 **Native toolchain**
 

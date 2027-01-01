@@ -8,11 +8,48 @@ An assembler finishes and exits. The linker starts later, opens the object by na
 
 ## The first RAM workspace
 
-**Stage 0.** Use [monitor buffers](07-microkernel-and-hal.md#running-tools-from-memory) for the first experiments. The operator can supply the input and take the output away. A compiler that discovers an include name halfway through a build needs a workspace it can search. Give the tools a directory grant and a small file service in its own address space. Present the workspace as `RAM:` to clients with access. Make this available before depending on a writable disk. [Wayfinder #40](https://github.com/Mega-DOS/Design/issues/40) tracks the exact operations and memory budget.
+**Stage 0 · [Design #40](https://github.com/Mega-DOS/Design/issues/40).** Before disk writes, let one ring 3 file service manage a single writable tree, its resident pages and publication. Present `RAM:` under [directory grants](10-executive-and-dos.md#opening-a-relative-name). The [workspace client](07-microkernel-and-hal.md#the-workspace-client) uses the same operations on RAM and [native disk](08-disk-and-recovery.md#d15--first-writable-workspace). Disk adds durable saves, protected metadata and recovery of a selected toolset.
 
-Support just the operations the build exercises. Start with a single writable tree, bounded names and lookup, directory traversal, creation, reading, writing, seeking, replacement and deletion. Give independent opens independent positions. Test an include, an object, a temporary file and a replaced executable. Keep monitor inspection available without a healthy file service. Cross the boundary by granting or copying a particular input or output. Never require the monitor to mount the tree or a process to inspect another process’s virtual memory.
+Keep [monitor buffers](07-microkernel-and-hal.md#running-tools-from-memory) independent. Transfer only a specifically granted input or output, charging both copies while they coexist. The monitor can inspect buffers with scheduling stopped. If the service fails, close access to the workspace, fence outstanding uses and report it unavailable. Preserving a publication across service replacement belongs to the [later restart test](#publication-and-service-restart). Reset loses the workspace. No paging, disk spill or recovery from old handles.
 
-Reuse the native object, tree and transaction code in the [first writable disk workspace](08-disk-and-recovery.md#d15--first-writable-workspace). Disk adds durable saves, protected metadata and recovery of a selected toolset. RAM publication stays volatile. Neither workspace requires snapshot administration, paging or the final installed disk format.
+### A named intermediate
+
+1. Give the workspace client distinct permissions to create a directory and to remove an empty one. Prepare `src`, `include/sys`, `build` and `scratch`. Check the parent, final name and required right in one decision. A pending create prevents removal of its parent. Refuse listing, recursive removal, rename, links, extra streams and live writes in this subset.
+2. Follow [the compiler and assembler](09-native-tools.md#stage-0--replacing-the-tools). Create each plain file privately under [D12](08-disk-and-recovery.md#open-and-transaction-lifetimes). Reserve its name until publication or safe abandonment. Publish the name and first revision together, even for an empty file. A tool can own a separate transaction for a temporary file in its authorized scratch directory.
+3. Use [counted byte operations](12-streams-and-pipes.md#byte-operations) with at most 224 data bytes per file service call. The library splits larger transfers. Fit framing and bytes within 256 bytes in each direction. Copy through the call and reply. Neither process inspects the other’s address space. A short read advances only by the returned count. A zero-length request still needs authority and cannot establish EOF. The direct monitor’s [eight-byte transfers and short writes](https://github.com/Mega-DOS/Core/blob/5eaca66f8b03668d0d77df5a02137a25a3795681/monitor/docs/program.md#counted-raw-transfers) stay unchanged.
+4. Each authorized staging write takes all its bytes or none. Check offsets and lengths without wrap. Reserve growth, metadata and the means to finish or unwind before touching even the first page. On staging failure leave bytes and cursor unchanged, report the failed chunk and bar publication of the entire draft. Earlier chunks stay private. Require abort or safe owner-loss cleanup before a fresh edit. Never replay an uncertain call.
+5. To replace `build/copy.exe`, open the same object for truncation. Start the draft empty. Keep the previous revision readable. Only the transaction owner may explicitly commit, close with save or abort. Commit can continue the edit. Check the exact target, base revision, lock and live authority at acceptance. Order that decision against cancellation and owner loss. Before acceptance, loss of the owner abandons the draft. After acceptance, freeze and settle that save once even if the owner exits. Automatic cleanup never requests publication.
+6. Publish a complete root and allocation state together. Default readers keep their revision while a fresh open sees the next one. Return the object and revision as **volatile**. Refuse a durability requirement before publication and keep a healthy transaction usable for an explicit volatile save or abort. Issue no durable receipt. If a delivered save loses its reply, the answer may remain [unknown](10-executive-and-dos.md#e5--when-a-service-fails). Stop automatic use. Even matching bytes cannot confirm the attempt. Resolve outstanding effects and require a new operator decision.
+7. With explicit file deletion authority, check the parent, name, object and expected revision together. Remove the name atomically once no writer or pending publication remains. Readers keep their locks and revisions. A new file at that name gets a fresh object ID. Keep every page needed by a reader, outstanding operation or other reference until its last use ends.
+
+### One page short
+
+Count resident 4 KiB pages in this **worked test**. The [sponsoring job](01-jobs-and-memory.md#sponsoring-executive-work) pays for private edits. Count those same pages against the volume ceiling from allocation. Before accepting a save, secure the volume’s capacity to retain them. Transfer the charge at publication without counting a physical page twice. Protect existing guarantees. A ceiling alone supplies no backing.
+
+- **Volume (V).** One page holds the tiny tree, revision records and allocation map. Keep a second resident metadata page for one authorized deletion at a time. Swap their roles at deletion. Preserve the references of held readers in the new state. Charge one page per nonempty file in this example, except the two-page replacement.
+- **Draft (J).** Use one private metadata page and the new data pages. At publication transfer the private pages and release the superseded metadata page after its last use. Serialize root changes and refresh the proposed tree under that protection so another publication cannot be lost.
+- **Service (E).** Charge one fixed Executive page for this test’s control records, including 1 KiB protected for deletion and cleanup. Reserve the associated worker, request and reply capacity, identifiers and retirement path independently of ordinary traffic under [J8](01-jobs-and-memory.md#j8--resource-accounting-and-safe-failure). Never lend these to growth. Use existing caller, kernel and service mappings and bounded call slots. Count their pins and uses separately. The table measures additional workspace backing over that fixed baseline.
+
+For example, allow 256 bytes of tree bookkeeping, 12 entries of 240 bytes and 15 revision records of 64 bytes. Reserve a slot before creating a name or retaining another version. For E allow two 1 KiB work areas, one protected, 16 opens of 64 bytes, 24 grant references of 32 bytes and two transaction records of 128 bytes. Each layout uses 4,096 bytes. Charge client use of the bounded slots to the sponsor. Check slots and actual backing independently.
+
+Start with a 12-page volume limit including private pages. Only nine pages including E can initially be backed. Keep the source, header and old executable. Publish and delete a one-page scratch file, then publish the one-page object and pin the old executable. Write 18 chunks of 224 bytes. At offset 4,032 the next chunk needs another page. The request fits the volume limit but lacks a physical page. Even its first 64 bytes must stay unwritten.
+
+| After this step | V | J | E | Resident pages |
+| --- | ---: | ---: | ---: | ---: |
+| Empty tree with deletion reserve | 2 | 0 | 1 | 3 |
+| Source, header and old executable | 5 | 0 | 1 | 6 |
+| Temporary file published, then deleted | 6 → 5 | 0 | 1 | 7 → 6 |
+| Assembler’s object published | 6 | 0 | 1 | 7 |
+| First 4,032 bytes staged, next 224 refused | 6 | 2 | 1 | 9 |
+| Failed close refused, owner aborts | 6 | 0 | 1 | 7 |
+| One more page available, fresh edit reaches 4,256 bytes | 6 | 3 | 1 | 10 |
+| Durable save refused, then explicit volatile close succeeds | 8 | 0 | 1 | 9 |
+| Open new revision, remove name with both readers live and no free page | 8 | 0 | 1 | 9 |
+| Release new reader, then old reader | 6 → 5 | 0 | 1 | 7 → 6 |
+| Remove remaining files and empty directories | 2 | 0 | 1 | 3 |
+| Retire every use and tear down workspace and service | 0 | 0 | 0 | 0 |
+
+The peak is 40 KiB, including the service page. Withhold the released metadata frame from ordinary work before the pressured deletion. Check the reverse reader order too. Distinguish data still held after unlink from a leak. The page counts, tree capacity and control layout illustrate one small case. They set no production tree shape, volume size or whole-machine fit claim.
 
 ## The permanent RAM volume
 
@@ -26,6 +63,8 @@ Reuse the native object, tree and transaction code in the [first writable disk w
 - Assume reliable RAM. Keep bounds, ownership and transaction checks. Omit media redundancy, scrubbing and repair of defective memory from the RAM store.
 
 ### Publication and service restart
+
+The service-loss row describes the later restart test. The first Stage 0 test requires only safe unavailability on service loss.
 
 Use volume-relative references in the shared representation. A store supplies allocation, access, publication and recovery. A RAM store can map pages directly. A synthetic block device remains useful for testing the disk driver and disk format separately.
 
@@ -88,7 +127,9 @@ Supply a generous, volume-size-aware default snapshot policy at format time, wit
 
 | When | Exercise | Required observation |
 | --- | --- | --- |
-| Stage 0 | Assemble and exit, then link by name. Run out of RAM during replacement. | The linker reads complete bytes. The old executable survives failed publication. No durable success is reported. |
+| Stage 0 · Files | Run 09-AM and 10-AX–AY. Create scratch, try removing a nonempty directory, remove its file and try again. | The linker sees complete published bytes. Only authorized empty removal succeeds. A scratch grant reaches no product. |
+| Stage 0 · Pressure | Repeat [one page short](#one-page-short) with a held reader. Try a competing writer, deletion during edit, failed close, fresh save and deletion with no growth capacity. | Both published revisions remain exact for their readers. Match every charge through final release. Return no page on account of name removal alone while a reader still needs it. |
+| Stage 0 · Recovery | Request durability, interrupt before and after acceptance, stop the service and inspect a monitor buffer. Reset with published files present. | A healthy draft remains usable after refusal. No false confirmation, automatic retry or partial publication. The monitor still works without the service. After reset no RAM file or old grant returns. |
 | Resident service | Grow, pin an old view, delete, release and restart at a different mapping. | Only unreferenced pages return. The last publication survives service loss. Reset loses it. |
 | Transfer | Interrupt a save, retry, diverge and present conflicting bytes under an existing identity. | No partial state becomes visible, no duplicate history appears and neither conflict destroys the earlier state. |
 | Administration | Override and suppress mountpoints, restore a parent and write to both sides of an image clone. | Mounts respect grants, child histories stay independent and retained bytes remain unchanged. |
