@@ -28,11 +28,11 @@ Trust the native storage controller driver with every block of every namespace i
 
 ## Who stops the controller?
 
-Trust the platform and firmware during firmware-controlled boot. The [handoff experiment](../../research/x86-protection.md#what-uefi-left-running) found an enabled NVMe controller with addresses for both administrative queues after boot services ended. Before native device transfers or ordinary processes can begin on the reference PC, the HAL must contain inherited access and establish effective DMA isolation.
+Trust the platform and firmware during firmware-controlled boot. The [M4 platform assumption](../specs/02-reference-machine.md#m4--from-disk-loader-to-independent-operation) covers prior firmware boot I/O on successful UEFI exit. The [handoff experiment](../../research/x86-protection.md#what-uefi-left-running) found an enabled NVMe controller with addresses for both administrative queues after boot services ended. Before native device transfers or ordinary processes can begin on the reference PC, the HAL must contain inherited access and establish effective DMA isolation.
 
-The HAL alone controls PCI configuration, bus mastering authorization, interrupt routing and IOMMU programming in Mega-DOS. The driver operates its granted registers and queues. Establish a known controller state, retire firmware access and create new queues and DMA mappings before native operation.
+The HAL alone controls PCI configuration, bus mastering authorization, interrupt routing and IOMMU programming in Mega-DOS. The driver operates its granted registers and queues. Establish a known controller state, retire inherited device access and create new queues and DMA mappings before native operation.
 
-Keep enough device-specific code resident in the HAL to stop or reset essential hardware and check the result without a working driver. Prove separately that old work can no longer affect memory or storage. Ordinary commands, including the first native disk read, stay in the ring 3 driver.
+Keep enough device-specific code resident in the HAL to stop or reset essential hardware and check the result without a working driver. Prove separately that old native work can no longer affect memory or storage. Ordinary commands, including the first native disk read, stay in the ring 3 driver.
 
 The [P1 demonstration](../specs/02-reference-machine.md#p1--two-workloads-to-demonstrate) requires effective hardware DMA isolation on the initial boot and both rebuilt systems. A trusted driver or an approved reduced-protection pairing cannot substitute for the isolation proof.
 
